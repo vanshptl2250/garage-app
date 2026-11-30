@@ -10,6 +10,8 @@ export function ResetPasswordPage() {
   const { user, role, loading: authLoading, updatePassword, clearPasswordRecovery } = useAuth();
 
   const [sessionReady, setSessionReady] = useState(false);
+  const [verifyingToken, setVerifyingToken] = useState(true);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -19,11 +21,68 @@ export function ResetPasswordPage() {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) {
-        setSessionReady(true);
+    let active = true;
+
+    async function verifyRecoveryLink() {
+      const url = new URL(window.location.href);
+      const searchParams = url.searchParams;
+      const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+
+      const urlErrorDesc = searchParams.get('error_description') || hashParams.get('error_description');
+      if (urlErrorDesc) {
+        if (active) {
+          setLinkError(urlErrorDesc.replace(/\+/g, ' '));
+          setVerifyingToken(false);
+        }
+        return;
       }
-    });
+
+      const tokenHash = searchParams.get('token_hash');
+      const tokenType = searchParams.get('type');
+      const pkceCode = searchParams.get('code');
+
+      if (tokenHash && tokenType === 'recovery') {
+        const { data, error: otpErr } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: 'recovery',
+        });
+        if (active) {
+          if (otpErr) {
+            setLinkError(otpErr.message);
+          } else if (data.session?.user) {
+            setSessionReady(true);
+          }
+          setVerifyingToken(false);
+        }
+        return;
+      }
+
+      if (pkceCode) {
+        const { data, error: codeErr } = await supabase.auth.exchangeCodeForSession(pkceCode);
+        if (active) {
+          if (codeErr) {
+            setLinkError(codeErr.message);
+          } else if (data.session?.user) {
+            setSessionReady(true);
+          }
+          setVerifyingToken(false);
+        }
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      if (active) {
+        if (data.session?.user) {
+          setSessionReady(true);
+        }
+        setVerifyingToken(false);
+      }
+    }
+
+    verifyRecoveryLink();
+    return () => {
+      active = false;
+    };
   }, [user]);
 
   const tooShort = newPassword.length > 0 && newPassword.length < 8;
@@ -53,7 +112,7 @@ export function ResetPasswordPage() {
     setDone(true);
   };
 
-  if (authLoading) {
+  if (authLoading || verifyingToken) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center px-4">
         <div className="text-center text-white">
@@ -64,7 +123,7 @@ export function ResetPasswordPage() {
     );
   }
 
-  const hasValidRecoverySession = Boolean(user || sessionReady);
+  const hasValidRecoverySession = Boolean((user || sessionReady) && !linkError);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center px-4 py-10">
@@ -106,7 +165,7 @@ export function ResetPasswordPage() {
               </div>
               <h2 className="text-xl font-bold text-slate-900">Reset Link Expired or Invalid</h2>
               <p className="text-sm text-slate-600">
-                This password recovery link has expired or already been used. Request a fresh reset link to continue.
+                {linkError || 'This password recovery link has expired or already been used. Request a fresh reset link to continue.'}
               </p>
               <div className="flex flex-col gap-2">
                 <Link

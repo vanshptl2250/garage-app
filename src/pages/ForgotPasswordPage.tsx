@@ -29,7 +29,10 @@ export function ForgotPasswordPage() {
     setLoading(false);
 
     if (resetErr) {
-      setError(resetErr.message);
+      const msg = resetErr.message.toLowerCase().includes('rate limit')
+        ? 'Email rate limit reached on Supabase default mailer. Wait a moment or configure Custom SMTP (e.g. Gmail SMTP) in Supabase Authentication settings.'
+        : resetErr.message;
+      setError(msg);
       return;
     }
 
@@ -76,7 +79,8 @@ export function ForgotPasswordPage() {
               <h2 className="text-xl font-bold text-slate-900">Check Your Email</h2>
               <p className="text-sm text-slate-600">
                 If an account exists for <strong>{email.trim().toLowerCase()}</strong>, we have sent a password
-                reset link. Open the link in your inbox to set a new password.
+                reset link. Open the link in your inbox (or check your <strong>Spam / Promotions</strong> folder) to
+                set a new password.
               </p>
               <Link
                 to={backPath}
