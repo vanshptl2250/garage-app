@@ -17,6 +17,7 @@ export function ScannerPage() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedQty, setSelectedQty] = useState(1);
+  const [selectedPrice, setSelectedPrice] = useState('');
   const [activeJobs, setActiveJobs] = useState<RepairJob[]>([]);
   const [targetJobId, setTargetJobId] = useState('');
   const [addingToJob, setAddingToJob] = useState(false);
@@ -39,19 +40,24 @@ export function ScannerPage() {
 
   const handleAddScannedToJob = async () => {
     if (!selectedProduct || !targetJobId) return;
+    if (selectedPrice.trim() === '' || Number(selectedPrice) < 0) {
+      toast.error('Price required', 'Enter a valid selling price (₹) manually before adding.');
+      return;
+    }
+    const unitPrice = Math.max(0, Number(selectedPrice) || 0);
     setAddingToJob(true);
     try {
-      const lineTotal = selectedProduct.selling_price * selectedQty;
+      const lineTotal = unitPrice * selectedQty;
       const { error } = await supabase.from('repair_job_parts').insert({
         repair_job_id: targetJobId,
         product_id: selectedProduct.id,
         quantity: selectedQty,
-        unit_price: selectedProduct.selling_price,
+        unit_price: unitPrice,
         gst_percentage: selectedProduct.gst_percentage,
         line_total: lineTotal,
       });
       if (error) throw error;
-      toast.success('Part added to job', `${selectedProduct.name} × ${selectedQty} added to repair job.`);
+      toast.success('Part added to job', `${selectedProduct.name} × ${selectedQty} @ ${formatCurrency(unitPrice, currency)}`);
     } catch (err) {
       toast.error('Failed to add part', extractErrorMessage(err));
     } finally {
@@ -117,7 +123,7 @@ export function ScannerPage() {
               </div>
               <div className="text-right">
                 <p className="text-2xl font-bold text-blue-700">
-                  {formatCurrency(selectedProduct.selling_price, currency)}
+                  {formatCurrency(Number(selectedPrice) || 0, currency)}
                 </p>
                 <p className="text-xs text-slate-500">GST: {selectedProduct.gst_percentage}% • Qty Selected: {selectedQty}</p>
               </div>
@@ -142,6 +148,20 @@ export function ScannerPage() {
                     ))}
                   </select>
                 </div>
+                <div className="w-32">
+                  <label htmlFor="scanner-job-price" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Unit Price (₹)
+                  </label>
+                  <input
+                    id="scanner-job-price"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={selectedPrice}
+                    onChange={(e) => setSelectedPrice(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
                 <button
                   type="button"
                   disabled={addingToJob}
@@ -160,7 +180,7 @@ export function ScannerPage() {
               partNumber={selectedProduct.part_number}
               qrValue={selectedProduct.qr_code || selectedProduct.sku}
               barcodeValue={selectedProduct.barcode}
-              sellingPrice={selectedProduct.selling_price}
+              sellingPrice={Number(selectedPrice) > 0 ? Number(selectedPrice) : undefined}
             />
           </div>
         </div>
@@ -170,9 +190,10 @@ export function ScannerPage() {
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
         actionLabel="Select Scanned Part"
-        onProductConfirmed={(product, qty) => {
+        onProductConfirmed={(product, qty, unitPrice) => {
           setSelectedProduct(product);
           setSelectedQty(qty);
+          setSelectedPrice(String(unitPrice));
         }}
       />
     </div>

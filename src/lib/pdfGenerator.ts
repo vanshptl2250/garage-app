@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { formatDate } from '@/lib/formatters';
+import { formatRtoPlate } from '@/lib/rto';
 import type { GarageSettings, Invoice, InvoiceItem } from '@/types/database';
 
 function formatPdfMoney(value: number | string | null | undefined, currency = 'INR'): string {
@@ -39,7 +40,8 @@ export function buildInvoicePdf(
   ]
     .filter(Boolean)
     .join(' ');
-  const regNo = invoice.snapshot_vehicle?.registration_number || invoice.vehicle?.registration_number || '';
+  const rawRegNo = invoice.snapshot_vehicle?.registration_number || invoice.vehicle?.registration_number || '';
+  const regNo = rawRegNo ? formatRtoPlate(rawRegNo) : '';
 
   if (format === 'thermal') {
     const estimatedHeight = Math.max(150, 105 + items.length * 10);

@@ -1,4 +1,5 @@
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/formatters';
+import { RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
 import type { GarageSettings, RepairJob, RepairJobPart, RepairJobService } from '@/types/database';
 
 export function PrintableJobCard({
@@ -43,7 +44,11 @@ export function PrintableJobCard({
           <p className="text-sm font-semibold">
             {job.vehicle?.brand} {job.vehicle?.model} ({job.vehicle?.vehicle_type})
           </p>
-          <p>Reg No: {job.vehicle?.registration_number}</p>
+          {job.vehicle?.registration_number && (
+            <div className="my-1">
+              <RtoPlateBadge registrationNumber={job.vehicle.registration_number} fuelType={job.vehicle.fuel_type} />
+            </div>
+          )}
           <p>Odometer: {job.odometer_reading.toLocaleString('en-IN')} km</p>
         </div>
       </div>

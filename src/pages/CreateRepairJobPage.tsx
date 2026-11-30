@@ -73,6 +73,7 @@ export function CreateRepairJobPage() {
   // Manual pickers
   const [selectedProductId, setSelectedProductId] = useState('');
   const [selectedProductQty, setSelectedProductQty] = useState(1);
+  const [selectedProductPrice, setSelectedProductPrice] = useState('');
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [customServiceName, setCustomServiceName] = useState('');
   const [customServiceCharge, setCustomServiceCharge] = useState('0');
@@ -114,12 +115,12 @@ export function CreateRepairJobPage() {
     }
   }, [vehicleId, vehicles, customerId]);
 
-  const addProductLine = (product: Product, qty: number) => {
+  const addProductLine = (product: Product, qty: number, unitPrice: number) => {
     setParts((prev) => {
       const existing = prev.find((p) => p.product.id === product.id);
       if (existing) {
         return prev.map((p) =>
-          p.product.id === product.id ? { ...p, quantity: p.quantity + qty } : p,
+          p.product.id === product.id ? { ...p, quantity: p.quantity + qty, unitPrice } : p,
         );
       }
       return [
@@ -128,7 +129,7 @@ export function CreateRepairJobPage() {
           key: `${product.id}-${Date.now()}`,
           product,
           quantity: qty,
-          unitPrice: Number(product.selling_price),
+          unitPrice,
           gstPercentage: Number(product.gst_percentage),
         },
       ];
@@ -138,12 +139,17 @@ export function CreateRepairJobPage() {
   const handleManualAddPart = () => {
     const prod = products.find((p) => p.id === selectedProductId);
     if (!prod) return;
+    if (selectedProductPrice.trim() === '' || Number(selectedProductPrice) < 0) {
+      toast.error('Price required', 'Enter the selling price (₹) manually before adding this part.');
+      return;
+    }
     if (selectedProductQty > prod.available_stock) {
       toast.warning('Low stock warning', `Available stock for ${prod.name} is ${prod.available_stock}.`);
     }
-    addProductLine(prod, Math.max(1, selectedProductQty));
+    addProductLine(prod, Math.max(1, selectedProductQty), Math.max(0, Number(selectedProductPrice) || 0));
     setSelectedProductId('');
     setSelectedProductQty(1);
+    setSelectedProductPrice('');
   };
 
   const handleAddConfiguredService = () => {
@@ -464,16 +470,36 @@ export function CreateRepairJobPage() {
                 <select
                   id="job-part-picker"
                   value={selectedProductId}
-                  onChange={(e) => setSelectedProductId(e.target.value)}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedProductId(id);
+                    const p = products.find((item) => item.id === id);
+                    setSelectedProductPrice(p && p.selling_price > 0 ? String(p.selling_price) : '');
+                  }}
                   className={inputBaseClass}
                 >
                   <option value="">Choose spare part...</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.sku}) — {formatCurrency(p.selling_price, currency)} [Stock: {p.available_stock}]
+                      {p.name} ({p.barcode || p.sku}) [Stock: {p.available_stock}]
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="w-28">
+                <label htmlFor="job-part-price" className="block text-xs font-medium text-slate-600 mb-1">
+                  Price (₹)
+                </label>
+                <input
+                  id="job-part-price"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Enter price"
+                  value={selectedProductPrice}
+                  onChange={(e) => setSelectedProductPrice(e.target.value)}
+                  className={inputBaseClass}
+                />
               </div>
               <div className="w-24">
                 <label htmlFor="job-part-qty" className="block text-xs font-medium text-slate-600 mb-1">
@@ -533,7 +559,20 @@ export function CreateRepairJobPage() {
                             className="w-16 rounded border border-slate-300 px-2 py-1 text-right"
                           />
                         </td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(line.unitPrice, currency)}</td>
+                        <td className="px-3 py-2 text-right">
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            aria-label={`Unit price for ${line.product.name}`}
+                            value={line.unitPrice}
+                            onChange={(e) => {
+                              const price = Math.max(0, Number(e.target.value) || 0);
+                              setParts((prev) => prev.map((p) => (p.key === line.key ? { ...p, unitPrice: price } : p)));
+                            }}
+                            className="w-24 rounded border border-slate-300 px-2 py-1 text-right"
+                          />
+                        </td>
                         <td className="px-3 py-2 text-right font-semibold">
                           {formatCurrency(line.quantity * line.unitPrice, currency)}
                         </td>
@@ -807,7 +846,7 @@ export function CreateRepairJobPage() {
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
         actionLabel="Add Scanned Part to Job"
-        onProductConfirmed={(product, qty) => addProductLine(product, qty)}
+        onProductConfirmed={(product, qty, unitPrice) => addProductLine(product, qty, unitPrice)}
       />
     </div>
   );

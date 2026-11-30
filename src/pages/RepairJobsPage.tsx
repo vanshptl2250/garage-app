@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Eye, Printer, FileText, QrCode, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
 import { extractErrorMessage, formatCurrency, formatDateTime } from '@/lib/formatters';
+import { normalizeRtoPlate, validateRtoPlate } from '@/lib/rto';
 import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { JobStatusBadge } from '@/components/ui/StatusBadge';
 import { ProductScannerModal } from '@/components/ui/ProductScannerModal';
+import { RtoNumberPlateInput, RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
 import { PrintableJobCard } from '@/components/print/PrintableJobCard';
 import { inputBaseClass } from '@/components/ui/FormField';
 import type {
@@ -61,10 +63,14 @@ export function RepairJobsPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [selectedPartId, setSelectedPartId] = useState('');
   const [selectedPartQty, setSelectedPartQty] = useState(1);
+  const [selectedPartPrice, setSelectedPartPrice] = useState('');
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [printMode, setPrintMode] = useState(false);
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
+  const [billPlateOpen, setBillPlateOpen] = useState(false);
+  const [billPlateValue, setBillPlateValue] = useState('');
+  const [billPlateSubmitted, setBillPlateSubmitted] = useState(false);
 
   const fetchJobs = useCallback(async () => {
     if (!garageId) {
@@ -205,19 +211,19 @@ export function RepairJobsPage() {
     }
   };
 
-  const addPartToJob = async (product: Product, qty: number) => {
+  const addPartToJob = async (product: Product, qty: number, unitPrice: number) => {
     if (!activeJob) return;
     try {
       const { error } = await supabase.from('repair_job_parts').insert({
         repair_job_id: activeJob.id,
         product_id: product.id,
         quantity: qty,
-        unit_price: product.selling_price,
+        unit_price: unitPrice,
         gst_percentage: product.gst_percentage,
-        line_total: qty * product.selling_price,
+        line_total: qty * unitPrice,
       });
       if (error) throw error;
-      toast.success('Part added', `${product.name} × ${qty}`);
+      toast.success('Part added', `${product.name} × ${qty} @ ${formatCurrency(unitPrice, currency)}`);
       await openJobDetail(activeJob.id);
       fetchJobs();
     } catch (err) {
@@ -272,11 +278,50 @@ export function RepairJobsPage() {
     if (!activeJob) return;
     setGeneratingInvoice(true);
     try {
+      const { data: existingInv } = await supabase
+        .from('invoices')
+        .select('id')
+        .eq('repair_job_id', activeJob.id)
+        .maybeSingle();
+      if (existingInv?.id) {
+        closeDetail();
+        navigate(`/app/invoices?invoiceId=${existingInv.id}`);
+        return;
+      }
+      setBillPlateValue(normalizeRtoPlate(activeJob.vehicle?.registration_number ?? ''));
+      setBillPlateSubmitted(false);
+      setBillPlateOpen(true);
+    } catch (err) {
+      toast.error('Invoice preparation failed', extractErrorMessage(err));
+    } finally {
+      setGeneratingInvoice(false);
+    }
+  };
+
+  const handleConfirmPlateAndGenerateInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBillPlateSubmitted(true);
+    if (!activeJob) return;
+    const plateCheck = validateRtoPlate(billPlateValue);
+    if (!plateCheck.valid) {
+      toast.error('Invalid Number Plate', plateCheck.error || 'Enter a valid vehicle registration number plate.');
+      return;
+    }
+    setGeneratingInvoice(true);
+    try {
+      if (activeJob.vehicle && plateCheck.normalized !== normalizeRtoPlate(activeJob.vehicle.registration_number)) {
+        const { error: vehErr } = await supabase
+          .from('vehicles')
+          .update({ registration_number: plateCheck.normalized })
+          .eq('id', activeJob.vehicle.id);
+        if (vehErr) throw vehErr;
+      }
       const { data, error } = await supabase.rpc('create_invoice_from_repair_job', {
         p_repair_job_id: activeJob.id,
       });
       if (error || !data) throw error || new Error('Failed to create invoice.');
-      toast.success('Invoice ready', `Invoice ${data.invoice_number} opened.`);
+      toast.success('Bill generated', `Invoice ${data.invoice_number} created for ${plateCheck.formatted}.`);
+      setBillPlateOpen(false);
       closeDetail();
       navigate(`/app/invoices?invoiceId=${data.id}`);
     } catch (err) {
@@ -301,12 +346,14 @@ export function RepairJobsPage() {
       key: 'customer',
       header: 'Customer & Vehicle',
       render: (j) => (
-        <div>
+        <div className="space-y-1">
           <p className="font-semibold text-slate-900">{j.customer?.full_name}</p>
           <p className="text-xs text-slate-500">
-            {j.vehicle?.brand} {j.vehicle?.model} •{' '}
-            <span className="font-mono font-semibold text-slate-700">{j.vehicle?.registration_number}</span>
+            {j.vehicle?.brand} {j.vehicle?.model}
           </p>
+          {j.vehicle?.registration_number && (
+            <RtoPlateBadge registrationNumber={j.vehicle.registration_number} fuelType={j.vehicle.fuel_type} />
+          )}
         </div>
       ),
     },
@@ -404,7 +451,7 @@ export function RepairJobsPage() {
 
       {/* Manage / Print Repair Job Modal */}
       <Modal
-        open={Boolean(activeJob)}
+        open={Boolean(activeJob) && !billPlateOpen}
         onClose={closeDetail}
         title={activeJob ? `Repair Job: ${activeJob.job_card_number}` : 'Repair Job'}
         subtitle={
@@ -544,16 +591,31 @@ export function RepairJobsPage() {
                 <select
                   aria-label="Add spare part"
                   value={selectedPartId}
-                  onChange={(e) => setSelectedPartId(e.target.value)}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedPartId(id);
+                    const p = products.find((x) => x.id === id);
+                    setSelectedPartPrice(p && p.selling_price > 0 ? String(p.selling_price) : '');
+                  }}
                   className={`${inputBaseClass} flex-1`}
                 >
                   <option value="">Select spare part to add...</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} — {formatCurrency(p.selling_price, currency)} (Stock: {p.available_stock})
+                      {p.name} ({p.barcode || p.sku}) — Stock: {p.available_stock}
                     </option>
                   ))}
                 </select>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  aria-label="Manual unit price"
+                  placeholder="Price (₹)"
+                  value={selectedPartPrice}
+                  onChange={(e) => setSelectedPartPrice(e.target.value)}
+                  className={`${inputBaseClass} w-28`}
+                />
                 <input
                   type="number"
                   min={1}
@@ -567,9 +629,15 @@ export function RepairJobsPage() {
                   disabled={!selectedPartId}
                   onClick={() => {
                     const p = products.find((x) => x.id === selectedPartId);
-                    if (p) addPartToJob(p, selectedPartQty);
+                    if (!p) return;
+                    if (selectedPartPrice.trim() === '' || Number(selectedPartPrice) < 0) {
+                      toast.error('Price required', 'Enter part price (₹) manually.');
+                      return;
+                    }
+                    addPartToJob(p, selectedPartQty, Math.max(0, Number(selectedPartPrice) || 0));
                     setSelectedPartId('');
                     setSelectedPartQty(1);
+                    setSelectedPartPrice('');
                   }}
                   className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-50"
                 >
@@ -696,8 +764,43 @@ export function RepairJobsPage() {
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
         actionLabel="Add Scanned Part to Job"
-        onProductConfirmed={(prod, qty) => addPartToJob(prod, qty)}
+        onProductConfirmed={(prod, qty, unitPrice) => addPartToJob(prod, qty, unitPrice)}
       />
+
+      <Modal
+        open={billPlateOpen}
+        onClose={() => setBillPlateOpen(false)}
+        title="Generate Bill"
+        subtitle="Verify or enter the vehicle registration number plate to generate the invoice."
+        maxWidthClass="max-w-lg"
+      >
+        <form onSubmit={handleConfirmPlateAndGenerateInvoice} className="space-y-4">
+          <RtoNumberPlateInput
+            id="repair-job-bill-plate"
+            value={billPlateValue}
+            onChange={setBillPlateValue}
+            fuelType={activeJob?.vehicle?.fuel_type}
+            submitted={billPlateSubmitted}
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setBillPlateOpen(false)}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              disabled={generatingInvoice}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              {generatingInvoice ? 'Generating...' : 'Generate Bill'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

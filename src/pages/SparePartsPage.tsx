@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Plus,
   Search,
   QrCode,
+  Barcode,
   Edit2,
   Trash2,
   ArrowUpDown,
   History,
   AlertTriangle,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -17,7 +16,7 @@ import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
 import { canDeleteOperationalRecord, canManageInventory } from '@/lib/permissions';
 import { extractErrorMessage, formatCurrency, formatDateTime } from '@/lib/formatters';
-import { generateBarcodeValue, generateProductSku, generateQrCodeValue } from '@/lib/scanner';
+import { generateQrCodeValue } from '@/lib/scanner';
 import { logActivity } from '@/lib/audit';
 import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
@@ -29,7 +28,7 @@ import { ProductScannerModal } from '@/components/ui/ProductScannerModal';
 import type { Product, ProductCategory, StockTransaction, Supplier } from '@/types/database';
 
 export function SparePartsPage() {
-  const { user, role } = useAuth();
+  const { role } = useAuth();
   const { settings, garageId } = useGarage();
   const toast = useToast();
   const canEdit = canManageInventory(role);
@@ -59,10 +58,7 @@ export function SparePartsPage() {
   const [sku, setSku] = useState('');
   const [barcode, setBarcode] = useState('');
   const [qrCode, setQrCode] = useState('');
-  const [purchasePrice, setPurchasePrice] = useState('0');
-  const [sellingPrice, setSellingPrice] = useState('0');
   const [gstPct, setGstPct] = useState('18');
-  const [openingStock, setOpeningStock] = useState('0');
   const [minStock, setMinStock] = useState('5');
   const [supplierId, setSupplierId] = useState('');
   const [description, setDescription] = useState('');
@@ -79,7 +75,6 @@ export function SparePartsPage() {
   const [stockModalProduct, setStockModalProduct] = useState<Product | null>(null);
   const [txType, setTxType] = useState<'purchase' | 'adjustment_in' | 'adjustment_out'>('purchase');
   const [txQty, setTxQty] = useState('1');
-  const [txCost, setTxCost] = useState('');
   const [txSupplierId, setTxSupplierId] = useState('');
   const [txNotes, setTxNotes] = useState('');
   const [adjustingStock, setAdjustingStock] = useState(false);
@@ -141,29 +136,6 @@ export function SparePartsPage() {
     fetchInventory();
   }, [fetchInventory]);
 
-  const openCreateModal = () => {
-    const newSku = generateProductSku();
-    setEditing(null);
-    setName('');
-    setCategoryId(categories[0]?.id ?? '');
-    setBrand('');
-    setManufacturer('');
-    setPartNumber('');
-    setSku(newSku);
-    setBarcode(generateBarcodeValue());
-    setQrCode(generateQrCodeValue(newSku));
-    setPurchasePrice('0');
-    setSellingPrice('0');
-    setGstPct(String(settings?.default_parts_gst ?? 18));
-    setOpeningStock('0');
-    setMinStock('5');
-    setSupplierId('');
-    setDescription('');
-    setImageUrl('');
-    setImagePath('');
-    setFormOpen(true);
-  };
-
   const openEditModal = (p: Product) => {
     setEditing(p);
     setName(p.name);
@@ -174,10 +146,7 @@ export function SparePartsPage() {
     setSku(p.sku);
     setBarcode(p.barcode ?? '');
     setQrCode(p.qr_code ?? '');
-    setPurchasePrice(String(p.purchase_price));
-    setSellingPrice(String(p.selling_price));
     setGstPct(String(p.gst_percentage));
-    setOpeningStock(String(p.available_stock));
     setMinStock(String(p.minimum_stock));
     setSupplierId(p.supplier_id ?? '');
     setDescription(p.description ?? '');
@@ -210,6 +179,7 @@ export function SparePartsPage() {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editing) return;
     setSaving(true);
     try {
       const basePayload = {
@@ -221,8 +191,6 @@ export function SparePartsPage() {
         sku: sku.trim().toUpperCase(),
         barcode: barcode.trim() || null,
         qr_code: qrCode.trim() || generateQrCodeValue(sku),
-        purchase_price: Math.max(0, Number(purchasePrice) || 0),
-        selling_price: Math.max(0, Number(sellingPrice) || 0),
         gst_percentage: Math.min(100, Math.max(0, Number(gstPct) || 0)),
         minimum_stock: Math.max(0, Math.floor(Number(minStock) || 0)),
         supplier_id: supplierId || null,
@@ -231,36 +199,15 @@ export function SparePartsPage() {
         image_path: imagePath || null,
       };
 
-      if (editing) {
-        const { error } = await supabase.from('products').update(basePayload).eq('id', editing.id);
-        if (error) throw error;
-        await logActivity({
-          action: 'Product Updated',
-          entityType: 'product',
-          entityId: editing.id,
-          entityLabel: `${basePayload.name} (${basePayload.sku})`,
-        });
-        toast.success('Product updated', `${basePayload.name} saved.`);
-      } else {
-        const { data, error } = await supabase
-          .from('products')
-          .insert({
-            ...basePayload,
-            garage_id: garageId,
-            available_stock: Math.max(0, Math.floor(Number(openingStock) || 0)),
-            created_by: user?.id ?? null,
-          })
-          .select('*')
-          .single();
-        if (error || !data) throw error || new Error('Insert failed.');
-        await logActivity({
-          action: 'Product Created',
-          entityType: 'product',
-          entityId: data.id,
-          entityLabel: `${basePayload.name} (${basePayload.sku})`,
-        });
-        toast.success('Product added', `${basePayload.name} added to inventory.`);
-      }
+      const { error } = await supabase.from('products').update(basePayload).eq('id', editing.id);
+      if (error) throw error;
+      await logActivity({
+        action: 'Product Updated',
+        entityType: 'product',
+        entityId: editing.id,
+        entityLabel: `${basePayload.name} (${basePayload.sku})`,
+      });
+      toast.success('Product updated', `${basePayload.name} saved.`);
       setFormOpen(false);
       fetchInventory();
     } catch (err) {
@@ -274,7 +221,6 @@ export function SparePartsPage() {
     setStockModalProduct(p);
     setTxType('purchase');
     setTxQty('1');
-    setTxCost(String(p.purchase_price));
     setTxSupplierId(p.supplier_id ?? '');
     setTxNotes('');
   };
@@ -295,7 +241,7 @@ export function SparePartsPage() {
         p_product_id: stockModalProduct.id,
         p_transaction_type: txType,
         p_quantity_change: signedDelta,
-        p_unit_cost: txCost ? Number(txCost) : null,
+        p_unit_cost: null,
         p_supplier_id: txSupplierId || null,
         p_notes: txNotes.trim() || null,
       });
@@ -388,13 +334,19 @@ export function SparePartsPage() {
     },
     {
       key: 'price',
-      header: 'Price / GST',
+      header: 'Pricing / GST',
       align: 'right',
       render: (p) => (
         <div>
-          <p className="font-semibold text-slate-900">{formatCurrency(p.selling_price, currency)}</p>
-          <p className="text-[11px] text-slate-500">
-            Buy: {formatCurrency(p.purchase_price, currency)} • GST {p.gst_percentage}%
+          {p.selling_price > 0 ? (
+            <p className="font-semibold text-slate-900">{formatCurrency(p.selling_price, currency)}</p>
+          ) : (
+            <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+              Manual at billing
+            </span>
+          )}
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {p.barcode ? `Box: ${p.barcode} • ` : ''}GST {p.gst_percentage}%
           </p>
         </div>
       ),
@@ -474,25 +426,17 @@ export function SparePartsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Spare Parts &amp; Inventory</h1>
           <p className="text-sm text-slate-500">
-            Track parts, purchase/selling prices, GST slabs, QR/barcodes, and transactional stock movements.
+            Add parts exclusively by scanning their product box barcode. Selling prices are entered manually during billing.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setScannerOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <QrCode className="h-4 w-4 text-blue-600" aria-hidden="true" />
-            Scan Product
-          </button>
-          <button
-            type="button"
-            onClick={openCreateModal}
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add Spare Part
+            <Barcode className="h-4 w-4" aria-hidden="true" />
+            Add Part via Box Barcode
           </button>
         </div>
       </div>
@@ -559,45 +503,19 @@ export function SparePartsPage() {
         rowKey={(p) => p.id}
         loading={loading}
         emptyTitle="No spare parts match your filter"
-        emptyDescription="Add spare parts manually or scan a product barcode/QR code."
+        emptyDescription="Scan a product box barcode to register a new spare part."
       />
 
-      {/* Add / Edit Product Modal */}
+      {/* Edit Existing Product Modal (No price editing — prices entered manually at billing) */}
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? `Edit Spare Part (${editing.product_code})` : 'Add Spare Part'}
+        title={editing ? `Edit Spare Part (${editing.product_code})` : 'Edit Spare Part'}
         maxWidthClass="max-w-3xl"
       >
         <form onSubmit={handleSaveProduct} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 border border-slate-200">
-            <span className="text-xs text-slate-600">Need quick SKU, barcode, and QR values?</span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setFormOpen(false);
-                  setScannerOpen(true);
-                }}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <QrCode className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                Scan Product
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const newSku = generateProductSku();
-                  setSku(newSku);
-                  setBarcode(generateBarcodeValue());
-                  setQrCode(generateQrCodeValue(newSku));
-                }}
-                className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Generate QR &amp; Barcode
-              </button>
-            </div>
+          <div className="rounded-lg bg-blue-50 px-3 py-2 border border-blue-200 text-xs text-blue-800">
+            Product prices are not stored here — enter part selling prices manually when creating repair jobs or bills.
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -633,29 +551,9 @@ export function SparePartsPage() {
                 <input {...props} value={partNumber} onChange={(e) => setPartNumber(e.target.value)} className={inputBaseClass} />
               )}
             </FormField>
-            <FormField label="SKU" required>
+            <FormField label="Box Barcode">
               {(props) => (
-                <input {...props} required value={sku} onChange={(e) => setSku(e.target.value.toUpperCase())} className={`${inputBaseClass} font-mono`} />
-              )}
-            </FormField>
-            <FormField label="Barcode">
-              {(props) => (
-                <input {...props} value={barcode} onChange={(e) => setBarcode(e.target.value)} className={`${inputBaseClass} font-mono`} />
-              )}
-            </FormField>
-            <FormField label="QR Code">
-              {(props) => (
-                <input {...props} value={qrCode} onChange={(e) => setQrCode(e.target.value)} className={`${inputBaseClass} font-mono`} />
-              )}
-            </FormField>
-            <FormField label="Purchase Price (₹)" required>
-              {(props) => (
-                <input {...props} type="number" min={0} step="0.01" required value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} className={inputBaseClass} />
-              )}
-            </FormField>
-            <FormField label="Selling Price (₹)" required>
-              {(props) => (
-                <input {...props} type="number" min={0} step="0.01" required value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} className={inputBaseClass} />
+                <input {...props} readOnly value={barcode} className={`${inputBaseClass} font-mono bg-slate-100 text-slate-700`} />
               )}
             </FormField>
             <FormField label="GST %" required>
@@ -675,13 +573,6 @@ export function SparePartsPage() {
                 </select>
               )}
             </FormField>
-            {!editing && (
-              <FormField label="Opening Stock" required>
-                {(props) => (
-                  <input {...props} type="number" min={0} required value={openingStock} onChange={(e) => setOpeningStock(e.target.value)} className={inputBaseClass} />
-                )}
-              </FormField>
-            )}
             <FormField label="Minimum Stock Alert Quantity" required>
               {(props) => (
                 <input {...props} type="number" min={0} required value={minStock} onChange={(e) => setMinStock(e.target.value)} className={inputBaseClass} />
@@ -721,7 +612,7 @@ export function SparePartsPage() {
               disabled={saving || uploadingImage}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {saving ? 'Saving...' : editing ? 'Update Product' : 'Save Product'}
+              {saving ? 'Saving...' : 'Update Part'}
             </button>
           </div>
         </form>
@@ -741,7 +632,7 @@ export function SparePartsPage() {
             partNumber={labelProduct.part_number}
             qrValue={labelProduct.qr_code || labelProduct.sku}
             barcodeValue={labelProduct.barcode}
-            sellingPrice={labelProduct.selling_price}
+            sellingPrice={labelProduct.selling_price > 0 ? labelProduct.selling_price : undefined}
           />
         )}
       </Modal>
@@ -770,18 +661,11 @@ export function SparePartsPage() {
             )}
           </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Quantity" required>
-              {(props) => (
-                <input {...props} type="number" min={1} required value={txQty} onChange={(e) => setTxQty(e.target.value)} className={inputBaseClass} />
-              )}
-            </FormField>
-            <FormField label="Unit Cost (₹)">
-              {(props) => (
-                <input {...props} type="number" min={0} step="0.01" value={txCost} onChange={(e) => setTxCost(e.target.value)} className={inputBaseClass} />
-              )}
-            </FormField>
-          </div>
+          <FormField label="Quantity" required>
+            {(props) => (
+              <input {...props} type="number" min={1} required value={txQty} onChange={(e) => setTxQty(e.target.value)} className={inputBaseClass} />
+            )}
+          </FormField>
 
           {txType === 'purchase' && (
             <FormField label="Supplier">

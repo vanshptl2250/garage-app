@@ -77,7 +77,7 @@ export function BarcodeQrLabel({
               SKU: <span className="font-mono font-medium">{sku}</span>
               {partNumber ? ` • Part #: ${partNumber}` : ''}
             </p>
-            {sellingPrice !== undefined && (
+            {sellingPrice !== undefined && sellingPrice > 0 && (
               <p className="text-sm font-semibold text-blue-700">{formatCurrency(sellingPrice)}</p>
             )}
             <div className="pt-2 flex flex-col items-center sm:items-start">

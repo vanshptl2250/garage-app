@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Search, Eye, Edit2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Search, Eye, Edit2, FileText } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
 import { extractErrorMessage, formatCurrency, formatDate } from '@/lib/formatters';
+import { validateRtoPlate } from '@/lib/rto';
 import { logActivity } from '@/lib/audit';
 import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import { JobStatusBadge } from '@/components/ui/StatusBadge';
+import { RtoNumberPlateInput, RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
 import type { Customer, FuelType, Invoice, RepairJob, Vehicle, VehicleType } from '@/types/database';
 
 export function VehiclesPage() {
@@ -26,6 +29,7 @@ export function VehiclesPage() {
 
   // Create/Edit Modal
   const [formOpen, setFormOpen] = useState(false);
+  const [formSubmitted, setFormSubmitted] = useState(false);
   const [editing, setEditing] = useState<Vehicle | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -85,6 +89,7 @@ export function VehiclesPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setFormSubmitted(false);
     setCustomerId(customers[0]?.id ?? '');
     setVehicleType('Motorcycle');
     setBrand('');
@@ -101,6 +106,7 @@ export function VehiclesPage() {
 
   const openEdit = (v: Vehicle) => {
     setEditing(v);
+    setFormSubmitted(false);
     setCustomerId(v.customer_id);
     setVehicleType(v.vehicle_type);
     setBrand(v.brand);
@@ -140,8 +146,15 @@ export function VehiclesPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormSubmitted(true);
     if (!customerId) {
       toast.error('Customer required', 'Please select or register a customer first.');
+      return;
+    }
+
+    const plateCheck = validateRtoPlate(regNumber);
+    if (!plateCheck.valid) {
+      toast.error('Invalid Number Plate', plateCheck.error || 'Enter a valid vehicle registration number plate.');
       return;
     }
 
@@ -152,7 +165,7 @@ export function VehiclesPage() {
         vehicle_type: vehicleType,
         brand: brand.trim(),
         model: model.trim(),
-        registration_number: regNumber.trim().toUpperCase(),
+        registration_number: plateCheck.normalized,
         engine_number: engineNo.trim() || null,
         chassis_number: chassisNo.trim() || null,
         fuel_type: fuelType,
@@ -204,8 +217,8 @@ export function VehiclesPage() {
       key: 'reg',
       header: 'Registration No',
       render: (v) => (
-        <div>
-          <span className="font-mono text-sm font-bold text-blue-700">{v.registration_number}</span>
+        <div className="space-y-1">
+          <RtoPlateBadge registrationNumber={v.registration_number} fuelType={v.fuel_type} />
           <p className="text-[11px] text-slate-500">{v.vehicle_code}</p>
         </div>
       ),
@@ -247,6 +260,13 @@ export function VehiclesPage() {
       align: 'right',
       render: (v) => (
         <div className="inline-flex items-center gap-1.5">
+          <Link
+            to={`/app/invoices?plate=${encodeURIComponent(v.registration_number)}`}
+            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 inline-flex items-center gap-1"
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            Bill
+          </Link>
           <button
             type="button"
             onClick={() => openHistory(v)}
@@ -334,6 +354,14 @@ export function VehiclesPage() {
             )}
           </FormField>
 
+          <RtoNumberPlateInput
+            id="vehicle-modal-rto-plate"
+            value={regNumber}
+            onChange={setRegNumber}
+            fuelType={fuelType}
+            submitted={formSubmitted}
+          />
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Vehicle Type" required>
               {(props) => (
@@ -349,16 +377,19 @@ export function VehiclesPage() {
               )}
             </FormField>
 
-            <FormField label="Registration Number" required>
+            <FormField label="Fuel Type" required>
               {(props) => (
-                <input
+                <select
                   {...props}
-                  required
-                  value={regNumber}
-                  onChange={(e) => setRegNumber(e.target.value.toUpperCase())}
-                  placeholder="MH12AB1234"
-                  className={`${inputBaseClass} font-mono uppercase`}
-                />
+                  value={fuelType}
+                  onChange={(e) => setFuelType(e.target.value as FuelType)}
+                  className={inputBaseClass}
+                >
+                  <option value="Petrol">Petrol (White Plate)</option>
+                  <option value="Electric">Electric EV (Green Plate)</option>
+                  <option value="CNG">CNG</option>
+                  <option value="Hybrid">Hybrid</option>
+                </select>
               )}
             </FormField>
 
@@ -385,22 +416,6 @@ export function VehiclesPage() {
                   placeholder="Activa 6G, Splendor+, Apache RTR..."
                   className={inputBaseClass}
                 />
-              )}
-            </FormField>
-
-            <FormField label="Fuel Type" required>
-              {(props) => (
-                <select
-                  {...props}
-                  value={fuelType}
-                  onChange={(e) => setFuelType(e.target.value as FuelType)}
-                  className={inputBaseClass}
-                >
-                  <option value="Petrol">Petrol</option>
-                  <option value="Electric">Electric</option>
-                  <option value="CNG">CNG</option>
-                  <option value="Hybrid">Hybrid</option>
-                </select>
               )}
             </FormField>
 

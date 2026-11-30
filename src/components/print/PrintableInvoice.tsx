@@ -1,4 +1,5 @@
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
 import type { GarageSettings, Invoice, InvoiceItem } from '@/types/database';
 
 interface PrintableInvoiceProps {
@@ -156,7 +157,11 @@ export function PrintableInvoice({ invoice, items, settings, format }: Printable
           <p className="mt-1 text-sm font-bold text-slate-900">
             {vehName} ({invoice.snapshot_vehicle?.vehicle_type || invoice.vehicle?.vehicle_type || 'Two-Wheeler'})
           </p>
-          <p className="text-xs font-semibold text-slate-700">Reg No: {regNo}</p>
+          {regNo && (
+            <div className="mt-1 flex sm:justify-end">
+              <RtoPlateBadge registrationNumber={regNo} fuelType={invoice.vehicle?.fuel_type} />
+            </div>
+          )}
           {invoice.repair_job?.job_card_number && (
             <p className="text-xs text-slate-600">Job Card: {invoice.repair_job.job_card_number}</p>
           )}

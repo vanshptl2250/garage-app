@@ -221,7 +221,7 @@ export function GarageAppLayout() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
             >
               <QrCode className="h-4 w-4 text-blue-600" aria-hidden="true" />
-              <span className="hidden sm:inline">Scan Part</span>
+              <span className="hidden sm:inline">Scan Box</span>
             </NavLink>
           </div>
         </header>

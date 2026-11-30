@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Plus,
   Search,
   Eye,
   Printer,
@@ -14,6 +13,7 @@ import {
   QrCode,
   Trash2,
   UploadCloud,
+  FileText,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -29,6 +29,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import { InvoiceStatusBadge } from '@/components/ui/StatusBadge';
 import { ProductScannerModal } from '@/components/ui/ProductScannerModal';
+import { RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
+import { RtoQuickBillModal } from '@/components/billing/RtoQuickBillModal';
 import { PrintableInvoice } from '@/components/print/PrintableInvoice';
 import type {
   Customer,
@@ -75,12 +77,6 @@ export function InvoicesPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [labourServices, setLabourServices] = useState<LabourService[]>([]);
 
-  // Create Standalone Draft Invoice Modal
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newCustomerId, setNewCustomerId] = useState('');
-  const [newVehicleId, setNewVehicleId] = useState('');
-  const [creating, setCreating] = useState(false);
-
   // Active Invoice Detail Modal
   const [activeInvoice, setActiveInvoice] = useState<Invoice | null>(null);
   const [items, setItems] = useState<InvoiceItem[]>([]);
@@ -90,7 +86,19 @@ export function InvoicesPage() {
   // Draft editing state
   const [addPartId, setAddPartId] = useState('');
   const [addPartQty, setAddPartQty] = useState(1);
+  const [addPartPrice, setAddPartPrice] = useState('');
   const [addServiceId, setAddServiceId] = useState('');
+
+  // RTO Plate Quick Bill Generator
+  const [rtoBillOpen, setRtoBillOpen] = useState(false);
+  const [rtoInitialPlate, setRtoInitialPlate] = useState('');
+  const [scannerForRto, setScannerForRto] = useState(false);
+  const [scannedPartForRto, setScannedPartForRto] = useState<{
+    product: Product;
+    quantity: number;
+    unitPrice: number;
+    nonce: number;
+  } | null>(null);
   const [customChargeName, setCustomChargeName] = useState('');
   const [customChargeAmt, setCustomChargeAmt] = useState('0');
   const [customChargeType, setCustomChargeType] = useState<'labour' | 'additional'>('labour');
@@ -207,48 +215,17 @@ export function InvoicesPage() {
     if (paramId) {
       openInvoiceDetail(paramId);
     }
+    const quickPlate = searchParams.get('plate');
+    if (quickPlate) {
+      setRtoInitialPlate(quickPlate);
+      setRtoBillOpen(true);
+    }
   }, [searchParams, openInvoiceDetail]);
 
   const closeDetail = () => {
     setActiveInvoice(null);
     if (searchParams.has('invoiceId')) {
       setSearchParams({}, { replace: true });
-    }
-  };
-
-  const handleCreateDraft = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCustomerId || !newVehicleId) {
-      toast.error('Customer & Vehicle required');
-      return;
-    }
-    setCreating(true);
-    try {
-      const mode: TaxMode = settings?.tax_enabled === false ? 'none' : settings?.tax_mode ?? 'exclusive';
-      const draftNo = `DRAFT-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
-      const { data, error } = await supabase
-        .from('invoices')
-        .insert({
-          garage_id: garageId,
-          invoice_number: draftNo,
-          customer_id: newCustomerId,
-          vehicle_id: newVehicleId,
-          status: 'Draft',
-          tax_mode: mode,
-          terms_and_conditions: settings?.terms_and_conditions ?? null,
-          created_by: user?.id ?? null,
-        })
-        .select('*')
-        .single();
-      if (error || !data) throw error || new Error('Create draft failed.');
-      toast.success('Draft invoice created');
-      setCreateOpen(false);
-      fetchInvoices();
-      openInvoiceDetail(data.id);
-    } catch (err) {
-      toast.error('Failed to create invoice', extractErrorMessage(err));
-    } finally {
-      setCreating(false);
     }
   };
 
@@ -263,9 +240,10 @@ export function InvoicesPage() {
     fetchInvoices();
   };
 
-  const addProductItem = async (product: Product, qty: number) => {
+  const addProductItem = async (product: Product, qty: number, unitPrice: number) => {
     if (!activeInvoice || activeInvoice.status !== 'Draft') return;
     try {
+      const safePrice = Math.max(0, unitPrice);
       const { error } = await supabase.from('invoice_items').insert({
         invoice_id: activeInvoice.id,
         item_type: 'part',
@@ -274,13 +252,13 @@ export function InvoicesPage() {
         part_number: product.part_number,
         sku: product.sku,
         quantity: qty,
-        unit_price: product.selling_price,
+        unit_price: safePrice,
         gst_percentage: product.gst_percentage,
-        line_total: qty * product.selling_price,
+        line_total: qty * safePrice,
       });
       if (error) throw error;
       await recalculateActiveDraft();
-      toast.success('Part added to draft', `${product.name} × ${qty}`);
+      toast.success('Part added to draft', `${product.name} × ${qty} @ ${formatCurrency(safePrice, currency)}`);
     } catch (err) {
       toast.error('Failed to add part', extractErrorMessage(err));
     }
@@ -495,16 +473,17 @@ export function InvoicesPage() {
     {
       key: 'customer',
       header: 'Customer & Vehicle',
-      render: (i) => (
-        <div>
-          <p className="font-semibold text-slate-900">
-            {i.snapshot_customer?.full_name || i.customer?.full_name || '—'}
-          </p>
-          <p className="text-xs font-mono text-slate-500">
-            {i.snapshot_vehicle?.registration_number || i.vehicle?.registration_number || '—'}
-          </p>
-        </div>
-      ),
+      render: (i) => {
+        const regNo = i.snapshot_vehicle?.registration_number || i.vehicle?.registration_number;
+        return (
+          <div className="space-y-1">
+            <p className="font-semibold text-slate-900">
+              {i.snapshot_customer?.full_name || i.customer?.full_name || '—'}
+            </p>
+            {regNo && <RtoPlateBadge registrationNumber={regNo} fuelType={i.vehicle?.fuel_type} />}
+          </div>
+        );
+      },
     },
     {
       key: 'status',
@@ -547,8 +526,6 @@ export function InvoicesPage() {
     },
   ];
 
-  const customerVehicles = vehicles.filter((v) => !newCustomerId || v.customer_id === newCustomerId);
-
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -561,14 +538,13 @@ export function InvoicesPage() {
         <button
           type="button"
           onClick={() => {
-            setNewCustomerId(customers[0]?.id ?? '');
-            setNewVehicleId('');
-            setCreateOpen(true);
+            setRtoInitialPlate('');
+            setRtoBillOpen(true);
           }}
           className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          New Counter Invoice
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          Generate Bill
         </button>
       </div>
 
@@ -606,61 +582,8 @@ export function InvoicesPage() {
         rowKey={(i) => i.id}
         loading={loading}
         emptyTitle="No invoices yet"
-        emptyDescription="Generate an invoice from a Repair Job or create a counter invoice."
+        emptyDescription="Generate a bill from a Repair Job or click Generate Bill."
       />
-
-      {/* Create Draft Modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="New Counter Invoice" maxWidthClass="max-w-lg">
-        <form onSubmit={handleCreateDraft} className="space-y-4">
-          <FormField label="Customer" required>
-            {(props) => (
-              <select
-                {...props}
-                required
-                value={newCustomerId}
-                onChange={(e) => {
-                  setNewCustomerId(e.target.value);
-                  setNewVehicleId('');
-                }}
-                className={inputBaseClass}
-              >
-                <option value="">Select customer...</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.full_name} ({c.mobile_number})
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
-          <FormField label="Vehicle" required>
-            {(props) => (
-              <select
-                {...props}
-                required
-                value={newVehicleId}
-                onChange={(e) => setNewVehicleId(e.target.value)}
-                className={inputBaseClass}
-              >
-                <option value="">Select vehicle...</option>
-                {customerVehicles.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.registration_number} — {v.brand} {v.model}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-              Cancel
-            </button>
-            <button type="submit" disabled={creating} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-              {creating ? 'Creating...' : 'Create Draft Invoice'}
-            </button>
-          </div>
-        </form>
-      </Modal>
 
       {/* Invoice Detail, Finalize, Print, PDF, WhatsApp Modal */}
       <Modal
@@ -819,21 +742,36 @@ export function InvoicesPage() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {/* Add Part */}
-                  <div className="flex gap-2">
+                  {/* Add Part with Manual Price */}
+                  <div className="flex flex-wrap gap-2">
                     <select
                       aria-label="Add spare part to invoice"
                       value={addPartId}
-                      onChange={(e) => setAddPartId(e.target.value)}
-                      className={`${inputBaseClass} flex-1`}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        setAddPartId(id);
+                        const prod = products.find((p) => p.id === id);
+                        setAddPartPrice(prod && prod.selling_price > 0 ? String(prod.selling_price) : '');
+                      }}
+                      className={`${inputBaseClass} flex-1 min-w-[140px]`}
                     >
                       <option value="">Add spare part...</option>
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} ({formatCurrency(p.selling_price, currency)}, Stock: {p.available_stock})
+                          {p.name} ({p.barcode || p.sku}, Stock: {p.available_stock})
                         </option>
                       ))}
                     </select>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      aria-label="Manual part price"
+                      placeholder="Price (₹)"
+                      value={addPartPrice}
+                      onChange={(e) => setAddPartPrice(e.target.value)}
+                      className={`${inputBaseClass} w-24`}
+                    />
                     <input
                       type="number"
                       min={1}
@@ -847,9 +785,15 @@ export function InvoicesPage() {
                       disabled={!addPartId}
                       onClick={() => {
                         const prod = products.find((p) => p.id === addPartId);
-                        if (prod) addProductItem(prod, addPartQty);
+                        if (!prod) return;
+                        if (addPartPrice.trim() === '' || Number(addPartPrice) < 0) {
+                          toast.error('Price required', 'Enter unit price (₹) manually.');
+                          return;
+                        }
+                        addProductItem(prod, addPartQty, Math.max(0, Number(addPartPrice) || 0));
                         setAddPartId('');
                         setAddPartQty(1);
+                        setAddPartPrice('');
                       }}
                       className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-50"
                     >
@@ -1111,11 +1055,49 @@ export function InvoicesPage() {
         </form>
       </Modal>
 
+      <RtoQuickBillModal
+        open={rtoBillOpen}
+        onClose={() => {
+          setRtoBillOpen(false);
+          if (searchParams.has('plate')) {
+            setSearchParams({}, { replace: true });
+          }
+        }}
+        initialPlate={rtoInitialPlate}
+        vehicles={vehicles}
+        customers={customers}
+        products={products}
+        labourServices={labourServices}
+        settings={settings}
+        garageId={garageId}
+        userId={user?.id ?? null}
+        onOpenScanner={() => {
+          setScannerForRto(true);
+          setScannerOpen(true);
+        }}
+        scannedPartToAdd={scannedPartForRto}
+        onBillCreated={(invoiceId) => {
+          fetchInvoices();
+          openInvoiceDetail(invoiceId);
+        }}
+      />
+
       <ProductScannerModal
         open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        actionLabel="Add Scanned Part to Invoice"
-        onProductConfirmed={(prod, qty) => addProductItem(prod, qty)}
+        onClose={() => {
+          setScannerOpen(false);
+          setScannerForRto(false);
+        }}
+        requireStockCheck={!scannerForRto}
+        actionLabel={scannerForRto ? 'Add Part to Bill' : 'Add Scanned Part to Invoice'}
+        onProductConfirmed={(prod, qty, unitPrice) => {
+          if (scannerForRto) {
+            setScannedPartForRto({ product: prod, quantity: qty, unitPrice, nonce: Date.now() });
+            fetchInvoices();
+          } else {
+            addProductItem(prod, qty, unitPrice);
+          }
+        }}
       />
     </div>
   );

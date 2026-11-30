@@ -7,12 +7,14 @@ import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
 import { canDeleteOperationalRecord } from '@/lib/permissions';
 import { extractErrorMessage, formatCurrency, formatDate } from '@/lib/formatters';
+import { validateRtoPlate } from '@/lib/rto';
 import { logActivity } from '@/lib/audit';
 import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import { InvoiceStatusBadge, JobStatusBadge } from '@/components/ui/StatusBadge';
+import { RtoNumberPlateInput, RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
 import type { Customer, FuelType, Invoice, Payment, RepairJob, Vehicle, VehicleType } from '@/types/database';
 
 export function CustomersPage() {
@@ -57,6 +59,7 @@ export function CustomersPage() {
   const [vehFuel, setVehFuel] = useState<FuelType>('Petrol');
   const [vehYear, setVehYear] = useState('');
   const [vehOdo, setVehOdo] = useState('0');
+  const [vehSubmitted, setVehSubmitted] = useState(false);
   const [savingVeh, setSavingVeh] = useState(false);
 
   // Delete confirmation
@@ -224,7 +227,13 @@ export function CustomersPage() {
 
   const handleAddVehicleForCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
+    setVehSubmitted(true);
     if (!detailCustomer) return;
+    const plateCheck = validateRtoPlate(vehReg);
+    if (!plateCheck.valid) {
+      toast.error('Invalid Number Plate', plateCheck.error || 'Enter a valid vehicle registration number plate.');
+      return;
+    }
     setSavingVeh(true);
     try {
       const { data, error } = await supabase
@@ -235,7 +244,7 @@ export function CustomersPage() {
           vehicle_type: vehType,
           brand: vehBrand.trim(),
           model: vehModel.trim(),
-          registration_number: vehReg.trim().toUpperCase(),
+          registration_number: plateCheck.normalized,
           fuel_type: vehFuel,
           manufacturing_year: vehYear ? Number(vehYear) : null,
           current_odometer: Math.max(0, Number(vehOdo) || 0),
@@ -252,6 +261,7 @@ export function CustomersPage() {
       });
       toast.success('Vehicle added', `${data.registration_number} linked to ${detailCustomer.full_name}.`);
       setAddVehOpen(false);
+      setVehSubmitted(false);
       setVehBrand('');
       setVehModel('');
       setVehReg('');
@@ -544,7 +554,10 @@ export function CustomersPage() {
                     </h2>
                     <button
                       type="button"
-                      onClick={() => setAddVehOpen((v) => !v)}
+                      onClick={() => {
+                        setVehSubmitted(false);
+                        setAddVehOpen((v) => !v);
+                      }}
                       className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
                     >
                       <Bike className="h-3.5 w-3.5" aria-hidden="true" />
@@ -592,18 +605,15 @@ export function CustomersPage() {
                             />
                           )}
                         </FormField>
-                        <FormField label="Registration No" required>
-                          {(props) => (
-                            <input
-                              {...props}
-                              required
-                              value={vehReg}
-                              onChange={(e) => setVehReg(e.target.value.toUpperCase())}
-                              placeholder="MH12AB1234"
-                              className={`${inputBaseClass} font-mono uppercase`}
-                            />
-                          )}
-                        </FormField>
+                        <div className="sm:col-span-2">
+                          <RtoNumberPlateInput
+                            id="customer-add-vehicle-rto"
+                            value={vehReg}
+                            onChange={setVehReg}
+                            fuelType={vehFuel}
+                            submitted={vehSubmitted}
+                          />
+                        </div>
                         <FormField label="Fuel Type">
                           {(props) => (
                             <select
@@ -662,20 +672,28 @@ export function CustomersPage() {
                   ) : (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {custVehicles.map((v) => (
-                        <div key={v.id} className="rounded-lg border border-slate-200 p-3 text-xs flex items-center justify-between">
-                          <div>
+                        <div key={v.id} className="rounded-lg border border-slate-200 p-3 text-xs flex items-center justify-between gap-2">
+                          <div className="space-y-1">
                             <p className="font-bold text-slate-900">
                               {v.brand} {v.model} <span className="text-slate-500">({v.vehicle_type})</span>
                             </p>
-                            <p className="font-mono text-blue-700">{v.registration_number}</p>
+                            <RtoPlateBadge registrationNumber={v.registration_number} fuelType={v.fuel_type} />
                             <p className="text-slate-500">Odometer: {v.current_odometer.toLocaleString('en-IN')} km</p>
                           </div>
-                          <Link
-                            to={`/app/repair-jobs/new?customerId=${detailCustomer.id}&vehicleId=${v.id}`}
-                            className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-                          >
-                            New Job
-                          </Link>
+                          <div className="flex flex-col gap-1.5 shrink-0">
+                            <Link
+                              to={`/app/invoices?plate=${encodeURIComponent(v.registration_number)}`}
+                              className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-center text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                            >
+                              Generate Bill
+                            </Link>
+                            <Link
+                              to={`/app/repair-jobs/new?customerId=${detailCustomer.id}&vehicleId=${v.id}`}
+                              className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-center text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                            >
+                              New Job
+                            </Link>
+                          </div>
                         </div>
                       ))}
                     </div>
