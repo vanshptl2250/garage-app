@@ -1,0 +1,19 @@
+# Supabase CLI Project Configuration
+project_id = "two-wheeler-garage-pro"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+enable_signup = false
+
+[functions.bootstrap-super-admin]
+verify_jwt = false
+
+[functions.admin-users]
+verify_jwt = false
