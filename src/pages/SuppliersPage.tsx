@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
 import { extractErrorMessage } from '@/lib/formatters';
 import { logActivity } from '@/lib/audit';
@@ -11,6 +12,7 @@ import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import type { Supplier } from '@/types/database';
 
 export function SuppliersPage() {
+  const { garageId } = useGarage();
   const toast = useToast();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,9 +34,13 @@ export function SuppliersPage() {
   const [deleting, setDeleting] = useState(false);
 
   const loadSuppliers = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('suppliers').select('*').order('name');
+      const { data, error } = await supabase.from('suppliers').select('*').eq('garage_id', garageId).order('name');
       if (error) throw error;
       setSuppliers((data ?? []) as Supplier[]);
     } catch (err) {
@@ -42,7 +48,7 @@ export function SuppliersPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [garageId, toast]);
 
   useEffect(() => {
     loadSuppliers();
@@ -99,7 +105,7 @@ export function SuppliersPage() {
         });
         toast.success('Supplier updated');
       } else {
-        const { data, error } = await supabase.from('suppliers').insert(payload).select('*').single();
+        const { data, error } = await supabase.from('suppliers').insert({ ...payload, garage_id: garageId }).select('*').single();
         if (error || !data) throw error || new Error('Insert failed.');
         await logActivity({
           action: 'Supplier Created',

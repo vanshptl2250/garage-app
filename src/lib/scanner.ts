@@ -31,7 +31,7 @@ export function generateQrCodeValue(sku: string): string {
 /**
  * Looks up a spare part in Supabase by stored QR code, barcode, SKU, part number, or product code.
  */
-export async function findProductByScannedCode(rawCode: string): Promise<Product | null> {
+export async function findProductByScannedCode(rawCode: string, garageId?: string | null): Promise<Product | null> {
   const code = normalizeScannedCode(rawCode);
   if (!code) return null;
 
@@ -47,14 +47,18 @@ export async function findProductByScannedCode(rawCode: string): Promise<Product
   }
 
   const escaped = lookupToken.replace(/[,()]/g, '');
-  const { data, error } = await supabase
+  let query = supabase
     .from('products')
     .select('*, category:product_categories(id, name), supplier:suppliers(id, name, mobile_number)')
     .or(
       `qr_code.eq.${escaped},barcode.eq.${escaped},sku.eq.${escaped.toUpperCase()},part_number.eq.${escaped},product_code.eq.${escaped.toUpperCase()}`,
-    )
-    .limit(1)
-    .maybeSingle();
+    );
+
+  if (garageId) {
+    query = query.eq('garage_id', garageId);
+  }
+
+  const { data, error } = await query.limit(1).maybeSingle();
 
   if (error) throw error;
   return data as Product | null;

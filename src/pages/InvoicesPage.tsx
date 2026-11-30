@@ -58,7 +58,7 @@ const PAYMENT_METHODS: PaymentMethod[] = [
 export function InvoicesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, role } = useAuth();
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const currency = settings?.currency || 'INR';
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
@@ -119,11 +119,16 @@ export function InvoicesPage() {
   const [sharingCloudPdf, setSharingCloudPdf] = useState(false);
 
   const fetchInvoices = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       let query = supabase
         .from('invoices')
         .select('*, customer:customers(*), vehicle:vehicles(*), repair_job:repair_jobs(id, job_card_number, odometer_reading, complaint)')
+        .eq('garage_id', garageId)
         .order('invoice_date', { ascending: false });
 
       if (statusFilter) {
@@ -132,10 +137,10 @@ export function InvoicesPage() {
 
       const [invRes, cRes, vRes, pRes, lRes] = await Promise.all([
         query,
-        supabase.from('customers').select('*').order('full_name'),
-        supabase.from('vehicles').select('*').order('registration_number'),
-        supabase.from('products').select('*').eq('is_active', true).order('name'),
-        supabase.from('labour_services').select('*').eq('is_active', true).order('name'),
+        supabase.from('customers').select('*').eq('garage_id', garageId).order('full_name'),
+        supabase.from('vehicles').select('*').eq('garage_id', garageId).order('registration_number'),
+        supabase.from('products').select('*').eq('garage_id', garageId).eq('is_active', true).order('name'),
+        supabase.from('labour_services').select('*').eq('garage_id', garageId).eq('is_active', true).order('name'),
       ]);
 
       if (invRes.error) throw invRes.error;
@@ -161,7 +166,7 @@ export function InvoicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, search, toast]);
+  }, [garageId, statusFilter, search, toast]);
 
   useEffect(() => {
     fetchInvoices();
@@ -224,6 +229,7 @@ export function InvoicesPage() {
       const { data, error } = await supabase
         .from('invoices')
         .insert({
+          garage_id: garageId,
           invoice_number: draftNo,
           customer_id: newCustomerId,
           vehicle_id: newVehicleId,

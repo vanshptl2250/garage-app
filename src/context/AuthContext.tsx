@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { logActivity } from '@/lib/audit';
+import { isGarageStaff } from '@/lib/permissions';
 import type { AppRole, Profile } from '@/types/database';
 
 interface RegisterGarageParams {
@@ -19,6 +20,11 @@ interface RegisterGarageResult {
   error: string | null;
   requiresEmailVerification: boolean;
   garageId?: string;
+}
+
+interface LoadedUserContext {
+  role: AppRole | null;
+  error: string | null;
 }
 
 interface AuthContextValue {
@@ -45,20 +51,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const loadUserContext = useCallback(async (authUser: User | null): Promise<AppRole | null> => {
+  const loadUserContext = useCallback(async (authUser: User | null): Promise<LoadedUserContext> => {
     if (!authUser || !isSupabaseConfigured) {
       setUser(null);
       setProfile(null);
       setRole(null);
       setGarageId(null);
       setLoading(false);
-      return null;
+      return { role: null, error: null };
     }
 
     try {
       const [
         { data: profileData, error: profileErr },
-        { data: roleData,    error: roleErr },
+        { data: roleData, error: roleErr },
         { data: garageIdData },
       ] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle(),
@@ -67,48 +73,74 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ]);
 
       if (profileErr || roleErr) {
-        setAuthError(profileErr?.message || roleErr?.message || 'Unable to verify user permissions.');
+        const msg = profileErr?.message || roleErr?.message || 'Unable to verify user permissions.';
+        setAuthError(msg);
         setUser(null);
         setProfile(null);
         setRole(null);
         setGarageId(null);
         setLoading(false);
-        return null;
+        return { role: null, error: msg };
       }
 
       if (!profileData || !profileData.is_active || !roleData?.role) {
         await supabase.auth.signOut();
-        setAuthError(
-          !profileData
-            ? 'Your user profile is not provisioned yet. Contact the platform administrator.'
-            : !profileData.is_active
-              ? 'Your account has been deactivated.'
-              : 'No role has been assigned to your account. Register a garage first.',
-        );
+        const msg = !profileData
+          ? 'Your user profile is not provisioned yet. Contact the platform administrator.'
+          : !profileData.is_active
+            ? 'Your account has been deactivated.'
+            : 'No role has been assigned to your account. Register a garage first.';
+        setAuthError(msg);
         setUser(null);
         setProfile(null);
         setRole(null);
         setGarageId(null);
         setLoading(false);
-        return null;
+        return { role: null, error: msg };
       }
 
       const resolvedRole = roleData.role as AppRole;
+      const resolvedGarageId = (garageIdData as string | null) ?? null;
+
+      if (isGarageStaff(resolvedRole) && resolvedGarageId) {
+        const { data: garageRow } = await supabase
+          .from('garages')
+          .select('status')
+          .eq('id', resolvedGarageId)
+          .maybeSingle();
+
+        if (garageRow && garageRow.status !== 'active') {
+          await supabase.auth.signOut();
+          const msg =
+            garageRow.status === 'suspended'
+              ? 'Your garage account has been suspended. Please contact the platform administrator.'
+              : 'Your garage account is currently inactive. Please contact the platform administrator.';
+          setAuthError(msg);
+          setUser(null);
+          setProfile(null);
+          setRole(null);
+          setGarageId(null);
+          setLoading(false);
+          return { role: null, error: msg };
+        }
+      }
+
       setAuthError(null);
       setUser(authUser);
       setProfile(profileData as Profile);
       setRole(resolvedRole);
-      setGarageId(garageIdData ?? null);
+      setGarageId(resolvedGarageId);
       setLoading(false);
-      return resolvedRole;
+      return { role: resolvedRole, error: null };
     } catch {
-      setAuthError('Failed to connect to Supabase authentication.');
+      const msg = 'Failed to connect to Supabase authentication.';
+      setAuthError(msg);
       setUser(null);
       setProfile(null);
       setRole(null);
       setGarageId(null);
       setLoading(false);
-      return null;
+      return { role: null, error: msg };
     }
   }, []);
 
@@ -156,9 +188,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: msg, role: null };
       }
 
-      const resolvedRole = await loadUserContext(data.user);
-      if (!resolvedRole) {
-        return { error: authError || 'Account inactive or profile missing.', role: null };
+      const loaded = await loadUserContext(data.user);
+      if (!loaded.role) {
+        return { error: loaded.error || 'Account inactive or profile missing.', role: null };
       }
 
       try {
@@ -167,9 +199,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Non-blocking login audit
       }
 
-      return { error: null, role: resolvedRole };
+      return { error: null, role: loaded.role };
     },
-    [loadUserContext, authError],
+    [loadUserContext],
   );
 
   const registerGarage = useCallback(
@@ -210,21 +242,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Step 2: Call register_garage RPC
       const { data: garageData, error: garageError } = await supabase.rpc('register_garage', {
         p_garage_name: garageName.trim(),
-        p_owner_name:  fullName.trim(),
-        p_phone:       phone.trim() || null,
-        p_address:     address?.trim() || null,
-        p_city:        city?.trim() || null,
-        p_state:       state?.trim() || null,
-        p_email:       email.trim().toLowerCase(),
+        p_owner_name: fullName.trim(),
+        p_phone: phone.trim() || null,
+        p_address: address?.trim() || null,
+        p_city: city?.trim() || null,
+        p_state: state?.trim() || null,
+        p_email: email.trim().toLowerCase(),
       });
 
       if (garageError) {
         return { error: garageError.message, requiresEmailVerification: false };
       }
 
-      const resolvedRole = await loadUserContext(signUpData.user);
-      if (!resolvedRole) {
-        return { error: 'Garage created but could not load session. Please sign in.', requiresEmailVerification: false };
+      const loaded = await loadUserContext(signUpData.user);
+      if (!loaded.role) {
+        return {
+          error: loaded.error || 'Garage created but could not load session. Please sign in.',
+          requiresEmailVerification: false,
+        };
       }
 
       try {

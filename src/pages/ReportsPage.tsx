@@ -61,7 +61,7 @@ interface ReportRow {
 }
 
 export function ReportsPage() {
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const currency = settings?.currency || 'INR';
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
@@ -86,17 +86,21 @@ export function ReportsPage() {
   const [products, setProducts] = useState<Product[]>([]);
 
   const loadAll = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [cRes, mRes, vRes, iRes, iiRes, pRes, jRes, prRes] = await Promise.all([
-        supabase.from('customers').select('*').order('full_name'),
-        supabase.from('mechanics').select('*').order('full_name'),
-        supabase.from('vehicles').select('*, customer:customers(full_name)').order('registration_number'),
-        supabase.from('invoices').select('*, customer:customers(*), vehicle:vehicles(*)').order('invoice_date', { ascending: false }),
-        supabase.from('invoice_items').select('*'),
-        supabase.from('payments').select('*, invoice:invoices(invoice_number, status), customer:customers(full_name)').order('payment_date', { ascending: false }),
-        supabase.from('repair_jobs').select('*, customer:customers(*), vehicle:vehicles(*), mechanic:mechanics(*)').order('received_date', { ascending: false }),
-        supabase.from('products').select('*, category:product_categories(name), supplier:suppliers(name)').order('name'),
+        supabase.from('customers').select('*').eq('garage_id', garageId).order('full_name'),
+        supabase.from('mechanics').select('*').eq('garage_id', garageId).order('full_name'),
+        supabase.from('vehicles').select('*, customer:customers(full_name)').eq('garage_id', garageId).order('registration_number'),
+        supabase.from('invoices').select('*, customer:customers(*), vehicle:vehicles(*)').eq('garage_id', garageId).order('invoice_date', { ascending: false }),
+        supabase.from('invoice_items').select('*, invoice:invoices!inner(garage_id)').eq('invoice.garage_id', garageId),
+        supabase.from('payments').select('*, invoice:invoices(invoice_number, status), customer:customers(full_name)').eq('garage_id', garageId).order('payment_date', { ascending: false }),
+        supabase.from('repair_jobs').select('*, customer:customers(*), vehicle:vehicles(*), mechanic:mechanics(*)').eq('garage_id', garageId).order('received_date', { ascending: false }),
+        supabase.from('products').select('*, category:product_categories(name), supplier:suppliers(name)').eq('garage_id', garageId).order('name'),
       ]);
 
       setCustomers((cRes.data ?? []) as Customer[]);
@@ -112,7 +116,7 @@ export function ReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [garageId, toast]);
 
   useEffect(() => {
     loadAll();

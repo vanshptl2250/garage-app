@@ -3,9 +3,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
-import { canManageStaff, ROLE_LABELS, GARAGE_ROLES } from '@/lib/permissions';
+import { canManageStaff, ROLE_LABELS } from '@/lib/permissions';
 import type { GarageMember, AppRole } from '@/types/database';
-import { Users, UserPlus, Shield, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
+import { Users, UserPlus, Shield, CheckCircle, XCircle } from 'lucide-react';
 
 interface MemberWithProfile extends GarageMember {
   full_name: string;
@@ -16,7 +16,7 @@ interface MemberWithProfile extends GarageMember {
 export function StaffManagementPage() {
   const { role } = useAuth();
   const { garageId } = useGarage();
-  const { showToast } = useToast();
+  const toast = useToast();
 
   const [members, setMembers] = useState<MemberWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,7 +25,10 @@ export function StaffManagementPage() {
   const [inviting, setInviting] = useState(false);
 
   const fetchMembers = useCallback(async () => {
-    if (!garageId) return;
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const { data, error } = await supabase
       .from('garage_members')
@@ -36,50 +39,44 @@ export function StaffManagementPage() {
       .eq('garage_id', garageId)
       .order('joined_at', { ascending: false });
 
-    if (!error && data) {
+    if (error) {
+      toast.error('Failed to load staff', error.message);
+    } else if (data) {
       setMembers(
         (data as unknown[]).map((m: unknown) => {
-          const row = m as GarageMember & { profiles: { full_name: string; email: string; phone: string | null } | null };
+          const row = m as GarageMember & {
+            profiles: { full_name: string; email: string; phone: string | null } | null;
+          };
           return {
             ...row,
             full_name: row.profiles?.full_name ?? 'Unknown',
-            email:     row.profiles?.email ?? '',
-            phone:     row.profiles?.phone ?? null,
+            email: row.profiles?.email ?? '',
+            phone: row.profiles?.phone ?? null,
           };
         }),
       );
     }
     setLoading(false);
-  }, [garageId]);
+  }, [garageId, toast]);
 
-  useEffect(() => { fetchMembers(); }, [fetchMembers]);
+  useEffect(() => {
+    fetchMembers();
+  }, [fetchMembers]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     setInviting(true);
 
-    // Look up user by email
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('email', inviteEmail.trim().toLowerCase())
-      .maybeSingle();
-
-    if (!profileData) {
-      showToast({ type: 'error', message: `No user found with email: ${inviteEmail}` });
-      setInviting(false);
-      return;
-    }
-
-    const { error } = await supabase.rpc('invite_garage_staff', {
-      p_staff_user_id: profileData.id,
+    const { error } = await supabase.rpc('invite_garage_staff_by_email', {
+      p_email: inviteEmail.trim().toLowerCase(),
       p_role: inviteRole,
+      p_garage_id: garageId,
     });
 
     if (error) {
-      showToast({ type: 'error', message: error.message });
+      toast.error('Failed to add staff member', error.message);
     } else {
-      showToast({ type: 'success', message: 'Staff member added successfully' });
+      toast.success('Staff member added successfully');
       setInviteEmail('');
       fetchMembers();
     }
@@ -93,9 +90,9 @@ export function StaffManagementPage() {
       .eq('id', memberId);
 
     if (error) {
-      showToast({ type: 'error', message: error.message });
+      toast.error('Update failed', error.message);
     } else {
-      showToast({ type: 'success', message: `Staff member ${currentActive ? 'deactivated' : 'activated'}` });
+      toast.success(`Staff member ${currentActive ? 'deactivated' : 'activated'}`);
       fetchMembers();
     }
   };
@@ -136,7 +133,9 @@ export function StaffManagementPage() {
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
               >
                 {(['manager', 'mechanic', 'billing_staff'] as AppRole[]).map((r) => (
-                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
                 ))}
               </select>
             </div>
@@ -149,7 +148,7 @@ export function StaffManagementPage() {
             </button>
           </form>
           <p className="mt-2 text-xs text-slate-400">
-            The staff member must already have a Garage Pro account. They will gain access to this garage.
+            The staff member must already have a registered account. They will gain access to this garage.
           </p>
         </div>
       )}
@@ -213,9 +212,7 @@ export function StaffManagementPage() {
                           <button
                             onClick={() => toggleActive(m.id, m.is_active)}
                             className={`text-xs font-medium px-2 py-1 rounded transition ${
-                              m.is_active
-                                ? 'text-red-600 hover:bg-red-50'
-                                : 'text-green-600 hover:bg-green-50'
+                              m.is_active ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'
                             }`}
                           >
                             {m.is_active ? 'Deactivate' : 'Activate'}

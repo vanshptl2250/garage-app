@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.2';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 
-const ALLOWED_ROLES = new Set(['super_admin', 'admin', 'manager', 'mechanic', 'billing_staff', 'user']);
+const ALLOWED_ROLES = new Set(['super_admin', 'admin', 'garage_owner', 'manager', 'mechanic', 'billing_staff']);
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -138,10 +138,6 @@ Deno.serve(async (req) => {
       if (rErr) {
         await adminClient.auth.admin.deleteUser(newId);
         return jsonResponse({ error: rErr.message }, 400);
-      }
-
-      if (role !== 'user') {
-        await adminClient.from('customers').delete().eq('user_id', newId);
       }
 
       await adminClient.from('activity_logs').insert({

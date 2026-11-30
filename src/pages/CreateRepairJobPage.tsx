@@ -42,7 +42,7 @@ export function CreateRepairJobPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const currency = settings?.currency || 'INR';
 
@@ -80,12 +80,16 @@ export function CreateRepairJobPage() {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   useEffect(() => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     Promise.all([
-      supabase.from('customers').select('*').order('full_name'),
-      supabase.from('vehicles').select('*').order('registration_number'),
-      supabase.from('mechanics').select('*').eq('status', 'Active').order('full_name'),
-      supabase.from('products').select('*').eq('is_active', true).order('name'),
-      supabase.from('labour_services').select('*').eq('is_active', true).order('name'),
+      supabase.from('customers').select('*').eq('garage_id', garageId).order('full_name'),
+      supabase.from('vehicles').select('*').eq('garage_id', garageId).order('registration_number'),
+      supabase.from('mechanics').select('*').eq('garage_id', garageId).eq('status', 'Active').order('full_name'),
+      supabase.from('products').select('*').eq('garage_id', garageId).eq('is_active', true).order('name'),
+      supabase.from('labour_services').select('*').eq('garage_id', garageId).eq('is_active', true).order('name'),
     ])
       .then(([cRes, vRes, mRes, pRes, lRes]) => {
         setCustomers((cRes.data ?? []) as Customer[]);
@@ -95,7 +99,7 @@ export function CreateRepairJobPage() {
         setLabourServices((lRes.data ?? []) as LabourService[]);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [garageId]);
 
   const customerVehicles = useMemo(
     () => vehicles.filter((v) => !customerId || v.customer_id === customerId),
@@ -218,6 +222,7 @@ export function CreateRepairJobPage() {
       const { data: job, error: jobErr } = await supabase
         .from('repair_jobs')
         .insert({
+          garage_id: garageId,
           job_card_number: '',
           customer_id: customerId,
           vehicle_id: vehicleId,
@@ -276,7 +281,7 @@ export function CreateRepairJobPage() {
       });
 
       toast.success('Repair job created', `Job Card ${job.job_card_number} saved.`);
-      navigate(`/admin/repair-jobs?jobId=${job.id}`);
+      navigate(`/app/repair-jobs?jobId=${job.id}`);
     } catch (err) {
       toast.error('Failed to create repair job', extractErrorMessage(err));
     } finally {

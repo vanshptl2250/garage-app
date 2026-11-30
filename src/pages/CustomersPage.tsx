@@ -17,7 +17,7 @@ import type { Customer, FuelType, Invoice, Payment, RepairJob, Vehicle, VehicleT
 
 export function CustomersPage() {
   const { user, role } = useAuth();
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const canDelete = canDeleteOperationalRecord(role);
   const currency = settings?.currency || 'INR';
@@ -64,9 +64,17 @@ export function CustomersPage() {
   const [deleting, setDeleting] = useState(false);
 
   const fetchCustomers = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      let query = supabase.from('customers').select('*').order('created_at', { ascending: false });
+      let query = supabase
+        .from('customers')
+        .select('*')
+        .eq('garage_id', garageId)
+        .order('created_at', { ascending: false });
       if (search.trim()) {
         const s = search.trim();
         query = query.or(`full_name.ilike.%${s}%,mobile_number.ilike.%${s}%,customer_code.ilike.%${s}%`);
@@ -79,7 +87,7 @@ export function CustomersPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, toast]);
+  }, [garageId, search, toast]);
 
   useEffect(() => {
     fetchCustomers();
@@ -169,7 +177,7 @@ export function CustomersPage() {
       } else {
         const { data, error } = await supabase
           .from('customers')
-          .insert({ ...payload, created_by: user?.id ?? null })
+          .insert({ ...payload, garage_id: garageId, created_by: user?.id ?? null })
           .select('*')
           .single();
         if (error || !data) throw error || new Error('Insert failed.');
@@ -222,6 +230,7 @@ export function CustomersPage() {
       const { data, error } = await supabase
         .from('vehicles')
         .insert({
+          garage_id: garageId,
           customer_id: detailCustomer.id,
           vehicle_type: vehType,
           brand: vehBrand.trim(),
@@ -662,7 +671,7 @@ export function CustomersPage() {
                             <p className="text-slate-500">Odometer: {v.current_odometer.toLocaleString('en-IN')} km</p>
                           </div>
                           <Link
-                            to={`/admin/repair-jobs/new?customerId=${detailCustomer.id}&vehicleId=${v.id}`}
+                            to={`/app/repair-jobs/new?customerId=${detailCustomer.id}&vehicleId=${v.id}`}
                             className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                           >
                             New Job

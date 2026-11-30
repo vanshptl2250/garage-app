@@ -13,7 +13,7 @@ import { MechanicStatusBadge } from '@/components/ui/StatusBadge';
 import type { Mechanic, MechanicStatus, Profile } from '@/types/database';
 
 export function MechanicsPage() {
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
 
@@ -37,21 +37,32 @@ export function MechanicsPage() {
   const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const [mRes, pRes] = await Promise.all([
-        supabase.from('mechanics').select('*').order('full_name'),
-        supabase.from('profiles').select('*').eq('is_active', true).order('full_name'),
+      const [mRes, gmRes] = await Promise.all([
+        supabase.from('mechanics').select('*').eq('garage_id', garageId).order('full_name'),
+        supabase
+          .from('garage_members')
+          .select('profiles(*)')
+          .eq('garage_id', garageId)
+          .eq('is_active', true),
       ]);
       if (mRes.error) throw mRes.error;
       setMechanics((mRes.data ?? []) as Mechanic[]);
-      setStaffProfiles((pRes.data ?? []) as Profile[]);
+      const profs = ((gmRes.data ?? []) as unknown as Array<{ profiles: Profile | null }>)
+        .map((r) => r.profiles)
+        .filter((p): p is Profile => Boolean(p && p.is_active));
+      setStaffProfiles(profs);
     } catch (err) {
       toast.error('Failed to load mechanics', extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [garageId, toast]);
 
   useEffect(() => {
     loadData();
@@ -105,7 +116,7 @@ export function MechanicsPage() {
         });
         toast.success('Mechanic updated');
       } else {
-        const { data, error } = await supabase.from('mechanics').insert(payload).select('*').single();
+        const { data, error } = await supabase.from('mechanics').insert({ ...payload, garage_id: garageId }).select('*').single();
         if (error || !data) throw error || new Error('Insert failed.');
         await logActivity({
           action: 'Mechanic Added',

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Users, Search, Shield, Building2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABELS } from '@/lib/permissions';
@@ -36,8 +36,13 @@ export function PlatformUserManagementPage() {
       setUsers(
         (data as unknown[]).map((u: unknown) => {
           const row = u as {
-            id: string; full_name: string; email: string; phone: string | null;
-            is_active: boolean; last_login_at: string | null; created_at: string;
+            id: string;
+            full_name: string;
+            email: string;
+            phone: string | null;
+            is_active: boolean;
+            last_login_at: string | null;
+            created_at: string;
             user_roles: Array<{ role: AppRole }>;
             garage_members: Array<{ garages: { name: string } | null }>;
           };
@@ -58,7 +63,9 @@ export function PlatformUserManagementPage() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const filtered = users.filter(
     (u) =>

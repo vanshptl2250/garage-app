@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Bike, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { isPlatformAdmin, isGarageStaff } from '@/lib/permissions';
 
 export function GarageLoginPage() {
-  const { signIn, authError } = useAuth();
+  const { user, role: currentRole, loading: authLoading, signIn, authError } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -13,16 +13,25 @@ export function GarageLoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (!authLoading && user && currentRole) {
+    if (isPlatformAdmin(currentRole)) {
+      return <Navigate to="/admin/dashboard" replace />;
+    }
+    if (isGarageStaff(currentRole)) {
+      return <Navigate to="/app/dashboard" replace />;
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
     const { error: signInError, role } = await signIn(email, password);
+    setLoading(false);
 
     if (signInError) {
       setError(signInError);
-      setLoading(false);
       return;
     }
 
@@ -30,16 +39,12 @@ export function GarageLoginPage() {
       navigate('/admin/dashboard', { replace: true });
     } else if (isGarageStaff(role)) {
       navigate('/app/dashboard', { replace: true });
-    } else {
-      navigate('/app/dashboard', { replace: true });
     }
-    setLoading(false);
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center px-4">
       <div className="w-full max-w-md">
-        {/* Logo */}
         <div className="flex justify-center mb-8">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg">
@@ -52,7 +57,6 @@ export function GarageLoginPage() {
           </div>
         </div>
 
-        {/* Card */}
         <div className="rounded-2xl bg-white shadow-2xl p-8">
           <div className="mb-6 text-center">
             <h2 className="text-2xl font-bold text-slate-900">Garage Sign In</h2>

@@ -10,7 +10,7 @@ import { StockStatusBadge } from '@/components/ui/StatusBadge';
 import type { Product, RepairJob } from '@/types/database';
 
 export function ScannerPage() {
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const currency = settings?.currency || 'INR';
 
@@ -22,9 +22,11 @@ export function ScannerPage() {
   const [addingToJob, setAddingToJob] = useState(false);
 
   useEffect(() => {
+    if (!garageId) return;
     supabase
       .from('repair_jobs')
       .select('id, job_card_number, status, customer:customers(full_name), vehicle:vehicles(registration_number)')
+      .eq('garage_id', garageId)
       .not('status', 'in', '("Completed","Delivered","Cancelled")')
       .order('received_date', { ascending: false })
       .then(({ data }) => {
@@ -33,7 +35,7 @@ export function ScannerPage() {
           if (data.length > 0) setTargetJobId(data[0].id);
         }
       });
-  }, []);
+  }, [garageId]);
 
   const handleAddScannedToJob = async () => {
     if (!selectedProduct || !targetJobId) return;

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { isStaffOrAdminRole } from '@/lib/permissions';
+import { isGarageStaff, isPlatformAdmin } from '@/lib/permissions';
 import { inputBaseClass } from '@/components/ui/FormField';
 
 export function AdminLoginPage() {
@@ -15,7 +15,7 @@ export function AdminLoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  if (!loading && user && role && isStaffOrAdminRole(role)) {
+  if (!loading && user && role && isPlatformAdmin(role)) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
@@ -31,8 +31,8 @@ export function AdminLoginPage() {
       return;
     }
 
-    if (!isStaffOrAdminRole(signedRole)) {
-      setFormError('Access denied: customer accounts cannot access the private Admin Portal.');
+    if (!isPlatformAdmin(signedRole)) {
+      setFormError('Access denied: Platform Admin credentials are required for this portal.');
       return;
     }
 
@@ -43,17 +43,17 @@ export function AdminLoginPage() {
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg">
             <ShieldCheck className="h-8 w-8" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">Garage Admin Portal</h1>
-          <p className="mt-1 text-sm text-slate-400">Private Workshop Administration &amp; Operations</p>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">Platform Admin Portal</h1>
+          <p className="mt-1 text-sm text-slate-400">Garage Pro SaaS — System Administration</p>
         </div>
 
         <div className="rounded-2xl bg-white p-6 sm:p-8 shadow-2xl ring-1 ring-slate-800">
-          <h2 className="text-lg font-bold text-slate-900">Administrator &amp; Staff Sign In</h2>
+          <h2 className="text-lg font-bold text-slate-900">Platform Administrator Sign In</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Authorized garage personnel only. Admin roles are provisioned exclusively by the system owner.
+            Authorized platform owners only. Platform admin roles are provisioned directly in Supabase.
           </p>
 
           {(formError || authError) && (
@@ -62,11 +62,11 @@ export function AdminLoginPage() {
             </div>
           )}
 
-          {user && role === 'user' && (
+          {user && isGarageStaff(role) && (
             <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              You are currently signed in with a Customer account.{' '}
-              <Link to="/user/dashboard" className="font-semibold underline">
-                Open Customer Dashboard →
+              You are currently signed in with a Garage account.{' '}
+              <Link to="/app/dashboard" className="font-semibold underline">
+                Open Garage Dashboard →
               </Link>
             </div>
           )}
@@ -74,7 +74,7 @@ export function AdminLoginPage() {
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="admin-login-email" className="text-sm font-medium text-slate-700">
-                Staff / Admin Email
+                Platform Admin Email
               </label>
               <input
                 id="admin-login-email"
@@ -86,7 +86,7 @@ export function AdminLoginPage() {
                 enterKeyHint="next"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@yourgarage.com"
+                placeholder="owner@garagepro.com"
                 className={inputBaseClass}
               />
             </div>
@@ -102,7 +102,7 @@ export function AdminLoginPage() {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-describedby="admin-pw-warning"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
                 >
                   {showPassword ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                   {showPassword ? 'Hide password' : 'Show password'}
@@ -135,8 +135,8 @@ export function AdminLoginPage() {
           </form>
 
           <div className="mt-6 border-t border-slate-200 pt-4 text-center">
-            <Link to="/" className="text-xs font-medium text-slate-500 hover:text-slate-800">
-              ← Return to Public Garage Website
+            <Link to="/login" className="text-xs font-medium text-slate-500 hover:text-slate-800">
+              ← Go to Garage Sign In
             </Link>
           </div>
         </div>

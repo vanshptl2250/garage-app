@@ -14,7 +14,7 @@ import type { Customer, FuelType, Invoice, RepairJob, Vehicle, VehicleType } fro
 
 export function VehiclesPage() {
   const { user } = useAuth();
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const currency = settings?.currency || 'INR';
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
@@ -48,11 +48,16 @@ export function VehiclesPage() {
   const [historyInvoices, setHistoryInvoices] = useState<Invoice[]>([]);
 
   const fetchData = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       let query = supabase
         .from('vehicles')
         .select('*, customer:customers(id, customer_code, full_name, mobile_number, whatsapp_number)')
+        .eq('garage_id', garageId)
         .order('created_at', { ascending: false });
 
       if (search.trim()) {
@@ -62,7 +67,7 @@ export function VehiclesPage() {
 
       const [vehRes, custRes] = await Promise.all([
         query,
-        supabase.from('customers').select('*').order('full_name'),
+        supabase.from('customers').select('*').eq('garage_id', garageId).order('full_name'),
       ]);
       if (vehRes.error) throw vehRes.error;
       setVehicles((vehRes.data ?? []) as Vehicle[]);
@@ -72,7 +77,7 @@ export function VehiclesPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, toast]);
+  }, [garageId, search, toast]);
 
   useEffect(() => {
     fetchData();
@@ -169,7 +174,7 @@ export function VehiclesPage() {
       } else {
         const { data, error } = await supabase
           .from('vehicles')
-          .insert({ ...payload, created_by: user?.id ?? null })
+          .insert({ ...payload, garage_id: garageId, created_by: user?.id ?? null })
           .select('*')
           .single();
         if (error || !data) throw error || new Error('Insert failed.');

@@ -7,13 +7,12 @@ import { User, Mail, Phone, Shield, Eye, EyeOff, Save } from 'lucide-react';
 
 export function ProfilePage() {
   const { profile, role, refreshProfile } = useAuth();
-  const { showToast } = useToast();
+  const toast = useToast();
 
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [saving, setSaving] = useState(false);
 
-  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNew, setShowNew] = useState(false);
@@ -21,16 +20,17 @@ export function ProfilePage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!profile?.id) return;
     setSaving(true);
     const { error } = await supabase
       .from('profiles')
       .update({ full_name: fullName.trim(), phone: phone.trim() || null })
-      .eq('id', profile?.id ?? '');
+      .eq('id', profile.id);
 
     if (error) {
-      showToast({ type: 'error', message: error.message });
+      toast.error('Failed to update profile', error.message);
     } else {
-      showToast({ type: 'success', message: 'Profile updated' });
+      toast.success('Profile updated');
       await refreshProfile();
     }
     setSaving(false);
@@ -39,20 +39,19 @@ export function ProfilePage() {
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
-      showToast({ type: 'error', message: 'Passwords do not match' });
+      toast.error('Password mismatch', 'Passwords do not match.');
       return;
     }
     if (newPassword.length < 8) {
-      showToast({ type: 'error', message: 'Password must be at least 8 characters' });
+      toast.error('Weak password', 'Password must be at least 8 characters.');
       return;
     }
     setChangingPassword(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {
-      showToast({ type: 'error', message: error.message });
+      toast.error('Password update failed', error.message);
     } else {
-      showToast({ type: 'success', message: 'Password updated successfully' });
-      setCurrentPassword('');
+      toast.success('Password updated successfully');
       setNewPassword('');
       setConfirmPassword('');
     }
@@ -146,6 +145,7 @@ export function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setShowNew(!showNew)}
+                aria-label={showNew ? 'Hide password' : 'Show password'}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
               >
                 {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

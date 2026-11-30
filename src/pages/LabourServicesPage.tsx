@@ -12,7 +12,7 @@ import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import type { LabourService, Mechanic } from '@/types/database';
 
 export function LabourServicesPage() {
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const currency = settings?.currency || 'INR';
 
@@ -36,11 +36,15 @@ export function LabourServicesPage() {
   const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [sRes, mRes] = await Promise.all([
-        supabase.from('labour_services').select('*, default_mechanic:mechanics(id, full_name)').order('name'),
-        supabase.from('mechanics').select('*').eq('status', 'Active').order('full_name'),
+        supabase.from('labour_services').select('*, default_mechanic:mechanics(id, full_name)').eq('garage_id', garageId).order('name'),
+        supabase.from('mechanics').select('*').eq('garage_id', garageId).eq('status', 'Active').order('full_name'),
       ]);
       if (sRes.error) throw sRes.error;
       setServices((sRes.data ?? []) as LabourService[]);
@@ -50,7 +54,7 @@ export function LabourServicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [garageId, toast]);
 
   useEffect(() => {
     loadData();
@@ -104,7 +108,7 @@ export function LabourServicesPage() {
         });
         toast.success('Service updated');
       } else {
-        const { data, error } = await supabase.from('labour_services').insert(payload).select('*').single();
+        const { data, error } = await supabase.from('labour_services').insert({ ...payload, garage_id: garageId }).select('*').single();
         if (error || !data) throw error || new Error('Insert failed.');
         await logActivity({
           action: 'Labour Service Created',

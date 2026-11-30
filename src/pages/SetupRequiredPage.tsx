@@ -38,12 +38,12 @@ export function SetupRequiredPage() {
             <code className="rounded bg-slate-900 px-1.5 py-0.5 text-blue-300">.env</code> and fill in your Supabase project URL and public Anon key (never add the service_role key).
           </li>
           <li>
-            Run all SQL migrations in <code className="rounded bg-slate-900 px-1.5 py-0.5 text-blue-300">supabase/migrations/</code> (001 through 006) in your Supabase SQL Editor.
+            Run all SQL migrations in <code className="rounded bg-slate-900 px-1.5 py-0.5 text-blue-300">supabase/migrations/</code> (001 through 008) in your Supabase SQL Editor.
           </li>
           <li>
             Deploy Edge Function <code className="rounded bg-slate-900 px-1.5 py-0.5 text-blue-300">admin-users</code> and assign the initial <code className="rounded bg-slate-900 px-1.5 py-0.5 text-blue-300">super_admin</code> manually via the Supabase Dashboard.
           </li>
-          <li>Restart the Vite development server so the new environment variables load.</li>
+          <li>Restart the Vite development server or redeploy after configuring environment variables.</li>
         </ol>
 
         <div className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-xs font-mono text-slate-300 space-y-1">
@@ -57,7 +57,7 @@ export function SetupRequiredPage() {
 
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <KeyRound className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-          <span>Once configured, reload this page to browse the public site or sign in.</span>
+          <span>Once configured, reload this page to sign in or register a garage.</span>
         </div>
       </div>
     </div>

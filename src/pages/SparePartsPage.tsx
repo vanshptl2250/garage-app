@@ -30,7 +30,7 @@ import type { Product, ProductCategory, StockTransaction, Supplier } from '@/typ
 
 export function SparePartsPage() {
   const { user, role } = useAuth();
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const canEdit = canManageInventory(role);
   const canDelete = canDeleteOperationalRecord(role);
@@ -94,11 +94,16 @@ export function SparePartsPage() {
   const [deleting, setDeleting] = useState(false);
 
   const fetchInventory = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       let query = supabase
         .from('products')
         .select('*, category:product_categories(id, name), supplier:suppliers(id, name, mobile_number)')
+        .eq('garage_id', garageId)
         .order('created_at', { ascending: false });
 
       if (categoryFilter) {
@@ -114,7 +119,7 @@ export function SparePartsPage() {
       const [prodRes, catRes, supRes] = await Promise.all([
         query,
         supabase.from('product_categories').select('*').order('sort_order'),
-        supabase.from('suppliers').select('*').eq('is_active', true).order('name'),
+        supabase.from('suppliers').select('*').eq('garage_id', garageId).eq('is_active', true).order('name'),
       ]);
 
       if (prodRes.error) throw prodRes.error;
@@ -130,7 +135,7 @@ export function SparePartsPage() {
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter, search, lowStockOnly, toast]);
+  }, [garageId, categoryFilter, search, lowStockOnly, toast]);
 
   useEffect(() => {
     fetchInventory();
@@ -241,6 +246,7 @@ export function SparePartsPage() {
           .from('products')
           .insert({
             ...basePayload,
+            garage_id: garageId,
             available_stock: Math.max(0, Math.floor(Number(openingStock) || 0)),
             created_by: user?.id ?? null,
           })

@@ -27,6 +27,7 @@ import {
 import { formatCurrency, extractErrorMessage } from '@/lib/formatters';
 import { logActivity } from '@/lib/audit';
 import { useAuth } from '@/context/AuthContext';
+import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
 import type { Product, ProductCategory, Supplier } from '@/types/database';
 
@@ -48,6 +49,7 @@ export function ProductScannerModal({
   requireStockCheck = true,
 }: ProductScannerModalProps) {
   const { user } = useAuth();
+  const { garageId } = useGarage();
   const toast = useToast();
 
   const [mode, setMode] = useState<'camera' | 'manual'>('camera');
@@ -116,14 +118,17 @@ export function ProductScannerModal({
     }
 
     // Load categories & suppliers once modal opens
+    const supQuery = garageId
+      ? supabase.from('suppliers').select('*').eq('garage_id', garageId).eq('is_active', true).order('name')
+      : supabase.from('suppliers').select('*').eq('is_active', true).order('name');
     Promise.all([
       supabase.from('product_categories').select('*').order('sort_order'),
-      supabase.from('suppliers').select('*').eq('is_active', true).order('name'),
+      supQuery,
     ]).then(([catRes, supRes]) => {
       if (catRes.data) setCategories(catRes.data as ProductCategory[]);
       if (supRes.data) setSuppliers(supRes.data as Supplier[]);
     });
-  }, [open, stopCamera, resetScanState]);
+  }, [open, garageId, stopCamera, resetScanState]);
 
   const handleCodeLookup = useCallback(
     async (rawCode: string) => {
@@ -144,7 +149,7 @@ export function ProductScannerModal({
       setShowAddForm(false);
 
       try {
-        const product = await findProductByScannedCode(code);
+        const product = await findProductByScannedCode(code, garageId);
         if (product) {
           setFoundProduct(product);
           setQuantity(1);
@@ -164,7 +169,7 @@ export function ProductScannerModal({
         setSearching(false);
       }
     },
-    [stopCamera, toast],
+    [garageId, stopCamera, toast],
   );
 
   // USB Barcode Scanner (HID Keyboard Wedge) listener when manual input or modal is open
@@ -308,6 +313,7 @@ export function ProductScannerModal({
     setSavingNew(true);
     try {
       const payload = {
+        garage_id: garageId,
         name: newName.trim(),
         category_id: newCategoryId || null,
         brand: newBrand.trim(),

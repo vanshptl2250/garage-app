@@ -22,7 +22,7 @@ const PAYMENT_METHODS: PaymentMethod[] = [
 ];
 
 export function PaymentsPage() {
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const currency = settings?.currency || 'INR';
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
@@ -43,16 +43,22 @@ export function PaymentsPage() {
   const [receiptPayment, setReceiptPayment] = useState<Payment | null>(null);
 
   const loadData = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [payRes, invRes] = await Promise.all([
         supabase
           .from('payments')
           .select('*, invoice:invoices(id, invoice_number, grand_total, balance_due, status), customer:customers(id, full_name, mobile_number)')
+          .eq('garage_id', garageId)
           .order('payment_date', { ascending: false }),
         supabase
           .from('invoices')
           .select('*, customer:customers(id, full_name, mobile_number)')
+          .eq('garage_id', garageId)
           .neq('status', 'Cancelled')
           .order('invoice_date', { ascending: false }),
       ]);
@@ -65,7 +71,7 @@ export function PaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [garageId, toast]);
 
   useEffect(() => {
     loadData();

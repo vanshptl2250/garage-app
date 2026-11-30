@@ -35,7 +35,7 @@ const JOB_STATUSES: RepairJobStatus[] = [
 export function RepairJobsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const currency = settings?.currency || 'INR';
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
@@ -67,6 +67,10 @@ export function RepairJobsPage() {
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
 
   const fetchJobs = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       let query = supabase
@@ -74,6 +78,7 @@ export function RepairJobsPage() {
         .select(
           '*, customer:customers(*), vehicle:vehicles(*), mechanic:mechanics(*)',
         )
+        .eq('garage_id', garageId)
         .order('received_date', { ascending: false });
 
       if (statusFilter) {
@@ -82,9 +87,9 @@ export function RepairJobsPage() {
 
       const [jRes, mRes, pRes, lRes] = await Promise.all([
         query,
-        supabase.from('mechanics').select('*').eq('status', 'Active').order('full_name'),
-        supabase.from('products').select('*').eq('is_active', true).order('name'),
-        supabase.from('labour_services').select('*').eq('is_active', true).order('name'),
+        supabase.from('mechanics').select('*').eq('garage_id', garageId).eq('status', 'Active').order('full_name'),
+        supabase.from('products').select('*').eq('garage_id', garageId).eq('is_active', true).order('name'),
+        supabase.from('labour_services').select('*').eq('garage_id', garageId).eq('is_active', true).order('name'),
       ]);
 
       if (jRes.error) throw jRes.error;
@@ -108,7 +113,7 @@ export function RepairJobsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, search, toast]);
+  }, [garageId, statusFilter, search, toast]);
 
   useEffect(() => {
     fetchJobs();
@@ -273,7 +278,7 @@ export function RepairJobsPage() {
       if (error || !data) throw error || new Error('Failed to create invoice.');
       toast.success('Invoice ready', `Invoice ${data.invoice_number} opened.`);
       closeDetail();
-      navigate(`/admin/invoices?invoiceId=${data.id}`);
+      navigate(`/app/invoices?invoiceId=${data.id}`);
     } catch (err) {
       toast.error('Invoice generation failed', extractErrorMessage(err));
     } finally {
@@ -352,7 +357,7 @@ export function RepairJobsPage() {
           </p>
         </div>
         <Link
-          to="/admin/repair-jobs/new"
+          to="/app/repair-jobs/new"
           className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />

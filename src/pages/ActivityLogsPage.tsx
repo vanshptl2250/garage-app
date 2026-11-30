@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Search, FileDown, FileText } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/context/AuthContext';
 import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
-import { ROLE_LABELS } from '@/lib/permissions';
+import { isPlatformAdmin, ROLE_LABELS } from '@/lib/permissions';
 import { extractErrorMessage, formatDateTime } from '@/lib/formatters';
 import { exportToCsv } from '@/lib/exportUtils';
 import { exportReportPdf } from '@/lib/pdfGenerator';
@@ -11,9 +12,11 @@ import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import type { ActivityLog, AppRole } from '@/types/database';
 
 export function ActivityLogsPage() {
-  const { settings } = useGarage();
+  const { role } = useAuth();
+  const { settings, garageId } = useGarage();
   const toast = useToast();
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
+  const isPlatform = isPlatformAdmin(role);
 
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,9 +24,16 @@ export function ActivityLogsPage() {
   const [entityFilter, setEntityFilter] = useState('');
 
   const loadLogs = useCallback(async () => {
+    if (!isPlatform && !garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       let query = supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(250);
+      if (!isPlatform && garageId) {
+        query = query.eq('garage_id', garageId);
+      }
       if (entityFilter) {
         query = query.eq('entity_type', entityFilter);
       }
@@ -39,7 +49,7 @@ export function ActivityLogsPage() {
     } finally {
       setLoading(false);
     }
-  }, [entityFilter, search, toast]);
+  }, [isPlatform, garageId, entityFilter, search, toast]);
 
   useEffect(() => {
     loadLogs();

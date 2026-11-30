@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { BookOpen, Building2, CheckCircle, AlertTriangle } from 'lucide-react';
+import { useEffect, useState, useCallback } from 'react';
+import { BookOpen, Building2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Subscription, SubscriptionPlan, SubscriptionStatus } from '@/types/database';
 
@@ -8,17 +8,17 @@ interface SubRow extends Subscription {
 }
 
 const PLAN_BADGE: Record<SubscriptionPlan, string> = {
-  free:       'bg-slate-100 text-slate-700',
-  basic:      'bg-blue-100 text-blue-700',
-  pro:        'bg-indigo-100 text-indigo-700',
+  free: 'bg-slate-100 text-slate-700',
+  basic: 'bg-blue-100 text-blue-700',
+  pro: 'bg-indigo-100 text-indigo-700',
   enterprise: 'bg-purple-100 text-purple-700',
 };
 
 const STATUS_BADGE: Record<SubscriptionStatus, string> = {
-  active:    'bg-green-100 text-green-700',
-  expired:   'bg-red-100 text-red-700',
+  active: 'bg-green-100 text-green-700',
+  expired: 'bg-red-100 text-red-700',
   cancelled: 'bg-slate-100 text-slate-700',
-  trial:     'bg-amber-100 text-amber-700',
+  trial: 'bg-amber-100 text-amber-700',
 };
 
 export function PlatformSubscriptionsPage() {
@@ -43,7 +43,9 @@ export function PlatformSubscriptionsPage() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { fetchSubs(); }, [fetchSubs]);
+  useEffect(() => {
+    fetchSubs();
+  }, [fetchSubs]);
 
   return (
     <div>

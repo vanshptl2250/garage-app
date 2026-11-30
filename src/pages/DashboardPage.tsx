@@ -33,7 +33,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useGarage } from '@/context/GarageContext';
-import { isAdminRole } from '@/lib/permissions';
+import { isGarageOwnerOrManager } from '@/lib/permissions';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { StatCard } from '@/components/ui/StatCard';
 import { JobStatusBadge } from '@/components/ui/StatusBadge';
@@ -59,7 +59,7 @@ interface DashboardStats {
 export function DashboardPage() {
   const { role, profile } = useAuth();
   const { settings, garageId } = useGarage();
-  const isAdmin = isAdminRole(role);
+  const isAdmin = isGarageOwnerOrManager(role);
   const currency = settings?.currency || 'INR';
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
 
@@ -89,6 +89,10 @@ export function DashboardPage() {
   const [recentJobs, setRecentJobs] = useState<RepairJob[]>([]);
 
   const loadDashboard = useCallback(async () => {
+    if (!garageId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const todayStart = new Date();
@@ -104,20 +108,21 @@ export function DashboardPage() {
         paymentsRes,
         jobPartsRes,
         mechanicsCountRes,
-        profilesCountRes,
+        staffCountRes,
       ] = await Promise.all([
-        supabase.from('customers').select('id', { count: 'exact', head: true }),
-        supabase.from('vehicles').select('id, brand'),
+        supabase.from('customers').select('id', { count: 'exact', head: true }).eq('garage_id', garageId),
+        supabase.from('vehicles').select('id, brand').eq('garage_id', garageId),
         supabase
           .from('repair_jobs')
           .select('*, customer:customers(full_name, mobile_number), vehicle:vehicles(brand, model, registration_number), mechanic:mechanics(full_name)')
+          .eq('garage_id', garageId)
           .order('received_date', { ascending: false }),
-        supabase.from('products').select('id, available_stock, minimum_stock'),
-        supabase.from('invoices').select('id, status, grand_total, balance_due, invoice_date'),
-        supabase.from('payments').select('id, amount, payment_method, payment_type, payment_date'),
-        supabase.from('repair_job_parts').select('quantity, product:products(name)'),
-        supabase.from('mechanics').select('id', { count: 'exact', head: true }),
-        isAdmin ? supabase.from('profiles').select('id', { count: 'exact', head: true }) : Promise.resolve({ count: 0 }),
+        supabase.from('products').select('id, available_stock, minimum_stock').eq('garage_id', garageId),
+        supabase.from('invoices').select('id, status, grand_total, balance_due, invoice_date').eq('garage_id', garageId),
+        supabase.from('payments').select('id, amount, payment_method, payment_type, payment_date').eq('garage_id', garageId),
+        supabase.from('repair_job_parts').select('quantity, product:products(name), repair_job:repair_jobs!inner(garage_id)').eq('repair_job.garage_id', garageId),
+        supabase.from('mechanics').select('id', { count: 'exact', head: true }).eq('garage_id', garageId),
+        isAdmin ? supabase.from('garage_members').select('id', { count: 'exact', head: true }).eq('garage_id', garageId).eq('is_active', true) : Promise.resolve({ count: 0 }),
       ]);
 
       const jobs = (jobsRes.data ?? []) as RepairJob[];
@@ -177,7 +182,7 @@ export function DashboardPage() {
         outstandingAmount,
         totalParts: products.length,
         lowStockParts,
-        totalStaffAndMechanics: (mechanicsCountRes.count ?? 0) + (profilesCountRes.count ?? 0),
+        totalStaffAndMechanics: (mechanicsCountRes.count ?? 0) + (staffCountRes.count ?? 0),
       });
 
       setRecentJobs(jobs.slice(0, 8));
@@ -273,7 +278,7 @@ export function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin]);
+  }, [garageId, isAdmin]);
 
   useEffect(() => {
     loadDashboard();
@@ -316,7 +321,7 @@ export function DashboardPage() {
             </button>
           )}
           <Link
-            to="/admin/repair-jobs/new"
+            to="/app/repair-jobs/new"
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
           >
             <PlusCircle className="h-4 w-4" aria-hidden="true" />
@@ -351,21 +356,21 @@ export function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Link to="/admin/customers" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
+            <Link to="/app/customers" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
               <Users className="h-5 w-5 text-blue-600" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-slate-900">Customers &amp; Vehicles</p>
                 <p className="text-xs text-slate-500">Register rider or add two-wheeler</p>
               </div>
             </Link>
-            <Link to="/admin/qr-scanner" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
+            <Link to="/app/qr-scanner" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
               <QrCode className="h-5 w-5 text-blue-600" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-slate-900">QR / Barcode Scanner</p>
                 <p className="text-xs text-slate-500">Look up spare parts by camera or USB</p>
               </div>
             </Link>
-            <Link to="/admin/invoices" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
+            <Link to="/app/invoices" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
               <IndianRupee className="h-5 w-5 text-emerald-600" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-slate-900">Invoices &amp; Payments</p>
@@ -524,7 +529,7 @@ export function DashboardPage() {
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-slate-900">Recent Repair Jobs</h2>
-          <Link to="/admin/repair-jobs" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
+          <Link to="/app/repair-jobs" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
             View all jobs →
           </Link>
         </div>
@@ -547,7 +552,7 @@ export function DashboardPage() {
                 {recentJobs.map((job) => (
                   <tr key={job.id} className="hover:bg-slate-50">
                     <td className="py-2.5 pr-4 font-mono font-semibold text-blue-700">
-                      <Link to={`/admin/repair-jobs?jobId=${job.id}`}>{job.job_card_number}</Link>
+                      <Link to={`/app/repair-jobs?jobId=${job.id}`}>{job.job_card_number}</Link>
                     </td>
                     <td className="py-2.5 pr-4">{job.customer?.full_name || '—'}</td>
                     <td className="py-2.5 pr-4">
