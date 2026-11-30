@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import { MechanicStatusBadge } from '@/components/ui/StatusBadge';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { Mechanic, MechanicStatus, Profile } from '@/types/database';
 
 export function MechanicsPage() {
@@ -208,6 +209,18 @@ export function MechanicsPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Mechanics</h1>
+          <p className="text-sm text-slate-500">Manage workshop mechanics, specializations, and login account links.</p>
+        </div>
+        <NoGarageEmptyState featureName="Workshop mechanics directory" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

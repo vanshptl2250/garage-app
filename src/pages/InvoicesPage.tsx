@@ -32,6 +32,7 @@ import { ProductScannerModal } from '@/components/ui/ProductScannerModal';
 import { RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
 import { RtoQuickBillModal } from '@/components/billing/RtoQuickBillModal';
 import { PrintableInvoice } from '@/components/print/PrintableInvoice';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type {
   Customer,
   DiscountType,
@@ -525,6 +526,20 @@ export function InvoicesPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Invoices &amp; Billing</h1>
+          <p className="text-sm text-slate-500">
+            Automatic GST calculation, transactional stock deduction, A4/Thermal PDF &amp; print, and WhatsApp bill sharing.
+          </p>
+        </div>
+        <NoGarageEmptyState featureName="Invoices and vehicle billing" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

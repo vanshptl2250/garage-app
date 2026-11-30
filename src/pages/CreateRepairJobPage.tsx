@@ -10,6 +10,7 @@ import { extractErrorMessage, formatCurrency } from '@/lib/formatters';
 import { logActivity } from '@/lib/audit';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import { ProductScannerModal } from '@/components/ui/ProductScannerModal';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type {
   Customer,
   DiscountType,
@@ -297,6 +298,20 @@ export function CreateRepairJobPage() {
 
   if (loading) {
     return <p className="text-sm text-slate-500">Loading customers, vehicles, mechanics, and catalog...</p>;
+  }
+
+  if (!garageId) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Create Repair Job</h1>
+          <p className="text-sm text-slate-500">
+            Select customer &amp; two-wheeler, record complaint, scan spare parts, and assign labour charges.
+          </p>
+        </div>
+        <NoGarageEmptyState featureName="Creating a repair job card" />
+      </div>
+    );
   }
 
   return (

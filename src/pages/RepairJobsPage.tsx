@@ -12,6 +12,7 @@ import { JobStatusBadge } from '@/components/ui/StatusBadge';
 import { ProductScannerModal } from '@/components/ui/ProductScannerModal';
 import { RtoNumberPlateInput, RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
 import { PrintableJobCard } from '@/components/print/PrintableJobCard';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import { inputBaseClass } from '@/components/ui/FormField';
 import type {
   LabourService,
@@ -393,6 +394,18 @@ export function RepairJobsPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Repair Jobs &amp; Service Cards</h1>
+          <p className="text-sm text-slate-500">Manage complaints, assigned mechanics, parts, labour services, timelines, and billing.</p>
+        </div>
+        <NoGarageEmptyState featureName="Repair jobs and service cards" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

@@ -80,6 +80,7 @@ export function App() {
                   <Route path="dashboard"     element={<PlatformDashboardPage />} />
                   <Route path="garages"       element={<GaragesManagementPage />} />
                   <Route path="users"         element={<PlatformUserManagementPage />} />
+                  <Route path="analytics"     element={<PlatformReportsPage />} />
                   <Route path="activity-logs" element={<PlatformActivityLogsPage />} />
                   <Route path="reports"       element={<PlatformReportsPage />} />
                   <Route path="subscriptions" element={<PlatformSubscriptionsPage />} />

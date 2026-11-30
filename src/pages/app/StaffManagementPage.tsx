@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useGarage } from '@/context/GarageContext';
 import { useToast } from '@/context/ToastContext';
 import { canManageStaff, ROLE_LABELS } from '@/lib/permissions';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { GarageMember, AppRole } from '@/types/database';
 import { Users, UserPlus, Shield, CheckCircle, XCircle } from 'lucide-react';
 
@@ -105,6 +106,11 @@ export function StaffManagementPage() {
         <h1 className="text-2xl font-bold text-slate-900">Staff Management</h1>
         <p className="mt-1 text-sm text-slate-500">Manage your garage team members and their roles</p>
       </div>
+
+      {!garageId ? (
+        <NoGarageEmptyState featureName="Garage staff accounts and team roles" />
+      ) : (
+        <>
 
       {/* Add Staff Form */}
       {canManage && (
@@ -226,6 +232,8 @@ export function StaffManagementPage() {
             </tbody>
           </table>
         </div>
+      )}
+        </>
       )}
     </div>
   );

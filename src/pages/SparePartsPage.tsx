@@ -25,6 +25,7 @@ import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import { StockStatusBadge } from '@/components/ui/StatusBadge';
 import { BarcodeQrLabel } from '@/components/ui/BarcodeQrLabel';
 import { ProductScannerModal } from '@/components/ui/ProductScannerModal';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { Product, ProductCategory, StockTransaction, Supplier } from '@/types/database';
 
 export function SparePartsPage() {
@@ -419,6 +420,20 @@ export function SparePartsPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Spare Parts &amp; Inventory</h1>
+          <p className="text-sm text-slate-500">
+            Add parts exclusively by scanning their product box barcode. Selling prices are entered manually during billing.
+          </p>
+        </div>
+        <NoGarageEmptyState featureName="Spare parts inventory and barcode catalog" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

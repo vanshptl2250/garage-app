@@ -8,6 +8,7 @@ import { exportReportPdf } from '@/lib/pdfGenerator';
 import { exportToCsv, exportToExcel } from '@/lib/exportUtils';
 import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { inputBaseClass } from '@/components/ui/FormField';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type {
   Customer,
   Invoice,
@@ -425,6 +426,20 @@ export function ReportsPage() {
   }));
 
   const exportRows = rows.map((r) => r.cells);
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Reports &amp; Analytics</h1>
+          <p className="text-sm text-slate-500">
+            Generate, filter, print, and export real-time financial, workshop, and inventory reports.
+          </p>
+        </div>
+        <NoGarageEmptyState featureName="Garage financial and workshop reports" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

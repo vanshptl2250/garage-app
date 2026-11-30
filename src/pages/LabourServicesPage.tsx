@@ -9,6 +9,7 @@ import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { LabourService, Mechanic } from '@/types/database';
 
 export function LabourServicesPage() {
@@ -206,6 +207,18 @@ export function LabourServicesPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Labour Services &amp; Rates</h1>
+          <p className="text-sm text-slate-500">Configure standard mechanic service rates, durations, and GST settings.</p>
+        </div>
+        <NoGarageEmptyState featureName="Labour services and pricing rules" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

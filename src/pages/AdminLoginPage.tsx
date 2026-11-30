@@ -7,7 +7,7 @@ import { inputBaseClass } from '@/components/ui/FormField';
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
-  const { user, role, signIn, authError, loading } = useAuth();
+  const { user, role, platformRole, signIn, authError, loading } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,7 +15,10 @@ export function AdminLoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  if (!loading && user && role && isPlatformAdmin(role)) {
+  const isCurrentPlatformAdmin =
+    platformRole === 'super_admin' || platformRole === 'admin' || isPlatformAdmin(role);
+
+  if (!loading && user && role && isCurrentPlatformAdmin) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
@@ -23,7 +26,7 @@ export function AdminLoginPage() {
     e.preventDefault();
     setFormError(null);
     setSubmitting(true);
-    const { error, role: signedRole } = await signIn(email, password);
+    const { error, role: signedRole, platformRole: signedPlatformRole } = await signIn(email, password);
     setSubmitting(false);
 
     if (error) {
@@ -31,7 +34,10 @@ export function AdminLoginPage() {
       return;
     }
 
-    if (!isPlatformAdmin(signedRole)) {
+    const authorized =
+      signedPlatformRole === 'super_admin' || signedPlatformRole === 'admin' || isPlatformAdmin(signedRole);
+
+    if (!authorized) {
       setFormError('Access denied: Platform Admin credentials are required for this portal.');
       return;
     }

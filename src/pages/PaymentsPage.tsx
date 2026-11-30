@@ -8,6 +8,7 @@ import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/ui/StatCard';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { Invoice, Payment, PaymentMethod, PaymentType } from '@/types/database';
 
 const PAYMENT_METHODS: PaymentMethod[] = [
@@ -179,6 +180,20 @@ export function PaymentsPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Payments &amp; Receipts</h1>
+          <p className="text-sm text-slate-500">
+            Track full, partial, advance, and refund payments across Cash, UPI, Cards, and Bank Transfer.
+          </p>
+        </div>
+        <NoGarageEmptyState featureName="Payments and receipts ledger" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

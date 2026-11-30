@@ -19,7 +19,7 @@ export function GarageProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false);
 
   const refreshSettings = useCallback(async () => {
-    if (!isSupabaseConfigured || !user || !isGarageStaff(role) || !authGarageId) {
+    if (!isSupabaseConfigured || !user || !authGarageId || (!isGarageStaff(role) && role !== 'super_admin')) {
       setSettings(null);
       return;
     }

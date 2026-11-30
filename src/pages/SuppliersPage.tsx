@@ -9,6 +9,7 @@ import { DataTable, type TableColumn } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { Supplier } from '@/types/database';
 
 export function SuppliersPage() {
@@ -202,6 +203,18 @@ export function SuppliersPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Suppliers</h1>
+          <p className="text-sm text-slate-500">Manage spare-parts wholesalers, distributors, and GSTIN records.</p>
+        </div>
+        <NoGarageEmptyState featureName="Spare parts supplier records" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

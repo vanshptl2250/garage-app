@@ -5,7 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { isPlatformAdmin, isGarageStaff } from '@/lib/permissions';
 
 export function GarageLoginPage() {
-  const { user, role: currentRole, loading: authLoading, signIn, authError } = useAuth();
+  const { user, role: currentRole, isSuperAdmin, loading: authLoading, signIn, authError } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -14,11 +14,11 @@ export function GarageLoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (!authLoading && user && currentRole) {
+    if (isSuperAdmin || isGarageStaff(currentRole)) {
+      return <Navigate to="/app/dashboard" replace />;
+    }
     if (isPlatformAdmin(currentRole)) {
       return <Navigate to="/admin/dashboard" replace />;
-    }
-    if (isGarageStaff(currentRole)) {
-      return <Navigate to="/app/dashboard" replace />;
     }
   }
 
@@ -27,7 +27,7 @@ export function GarageLoginPage() {
     setError(null);
     setLoading(true);
 
-    const { error: signInError, role } = await signIn(email, password);
+    const { error: signInError, role, platformRole } = await signIn(email, password);
     setLoading(false);
 
     if (signInError) {
@@ -35,10 +35,10 @@ export function GarageLoginPage() {
       return;
     }
 
-    if (isPlatformAdmin(role)) {
-      navigate('/admin/dashboard', { replace: true });
-    } else if (isGarageStaff(role)) {
+    if (platformRole === 'super_admin' || isGarageStaff(role)) {
       navigate('/app/dashboard', { replace: true });
+    } else if (isPlatformAdmin(role)) {
+      navigate('/admin/dashboard', { replace: true });
     }
   };
 
@@ -129,13 +129,6 @@ export function GarageLoginPage() {
             </Link>
           </div>
         </div>
-
-        <p className="mt-4 text-center text-xs text-slate-500">
-          Platform admin?{' '}
-          <Link to="/admin/login" className="text-slate-400 hover:text-white underline">
-            Admin login
-          </Link>
-        </p>
       </div>
     </div>
   );

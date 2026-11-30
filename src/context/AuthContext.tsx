@@ -24,6 +24,7 @@ interface RegisterGarageResult {
 
 interface LoadedUserContext {
   role: AppRole | null;
+  platformRole: 'super_admin' | 'admin' | null;
   error: string | null;
 }
 
@@ -31,10 +32,16 @@ interface AuthContextValue {
   user: User | null;
   profile: Profile | null;
   role: AppRole | null;
+  platformRole: 'super_admin' | 'admin' | null;
+  isSuperAdmin: boolean;
   garageId: string | null;
   loading: boolean;
   authError: string | null;
-  signIn: (email: string, password: string) => Promise<{ error: string | null; role: AppRole | null }>;
+  signIn: (email: string, password: string) => Promise<{
+    error: string | null;
+    role: AppRole | null;
+    platformRole: 'super_admin' | 'admin' | null;
+  }>;
   registerGarage: (params: RegisterGarageParams) => Promise<RegisterGarageResult>;
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -47,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
+  const [platformRole, setPlatformRole] = useState<'super_admin' | 'admin' | null>(null);
   const [garageId, setGarageId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -56,19 +64,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setProfile(null);
       setRole(null);
+      setPlatformRole(null);
       setGarageId(null);
       setLoading(false);
-      return { role: null, error: null };
+      return { role: null, platformRole: null, error: null };
     }
 
     try {
       const [
         { data: profileData, error: profileErr },
         { data: roleData, error: roleErr },
+        { data: memberData },
         { data: garageIdData },
       ] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle(),
         supabase.from('user_roles').select('role').eq('user_id', authUser.id).maybeSingle(),
+        supabase
+          .from('garage_members')
+          .select('garage_id, role, is_active')
+          .eq('user_id', authUser.id)
+          .eq('is_active', true)
+          .limit(1)
+          .maybeSingle(),
         supabase.rpc('get_my_garage_id'),
       ]);
 
@@ -78,31 +95,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setProfile(null);
         setRole(null);
+        setPlatformRole(null);
         setGarageId(null);
         setLoading(false);
-        return { role: null, error: msg };
+        return { role: null, platformRole: null, error: msg };
       }
 
-      if (!profileData || !profileData.is_active || !roleData?.role) {
+      const rawProfile = profileData as Profile | null;
+      const dbPlatformRole: 'super_admin' | 'admin' | null =
+        rawProfile?.platform_role === 'super_admin' || rawProfile?.platform_role === 'admin'
+          ? rawProfile.platform_role
+          : roleData?.role === 'super_admin' || roleData?.role === 'admin'
+            ? (roleData.role as 'super_admin' | 'admin')
+            : null;
+
+      const resolvedRole = (dbPlatformRole ??
+        (memberData?.role as AppRole | undefined) ??
+        (roleData?.role as AppRole | undefined) ??
+        null) as AppRole | null;
+
+      if (!rawProfile || !rawProfile.is_active || !resolvedRole) {
         await supabase.auth.signOut();
-        const msg = !profileData
+        const msg = !rawProfile
           ? 'Your user profile is not provisioned yet. Contact the platform administrator.'
-          : !profileData.is_active
+          : !rawProfile.is_active
             ? 'Your account has been deactivated.'
-            : 'No role has been assigned to your account. Register a garage first.';
+            : 'No role or garage membership has been assigned to your account.';
         setAuthError(msg);
         setUser(null);
         setProfile(null);
         setRole(null);
+        setPlatformRole(null);
         setGarageId(null);
         setLoading(false);
-        return { role: null, error: msg };
+        return { role: null, platformRole: null, error: msg };
       }
 
-      const resolvedRole = roleData.role as AppRole;
-      const resolvedGarageId = (garageIdData as string | null) ?? null;
+      const resolvedGarageId =
+        dbPlatformRole ? null : ((garageIdData as string | null) ?? memberData?.garage_id ?? null);
 
-      if (isGarageStaff(resolvedRole) && resolvedGarageId) {
+      if (!dbPlatformRole && isGarageStaff(resolvedRole) && resolvedGarageId) {
         const { data: garageRow } = await supabase
           .from('garages')
           .select('status')
@@ -119,28 +151,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(null);
           setProfile(null);
           setRole(null);
+          setPlatformRole(null);
           setGarageId(null);
           setLoading(false);
-          return { role: null, error: msg };
+          return { role: null, platformRole: null, error: msg };
         }
       }
 
       setAuthError(null);
       setUser(authUser);
-      setProfile(profileData as Profile);
+      setProfile(rawProfile);
       setRole(resolvedRole);
+      setPlatformRole(dbPlatformRole);
       setGarageId(resolvedGarageId);
       setLoading(false);
-      return { role: resolvedRole, error: null };
+      return { role: resolvedRole, platformRole: dbPlatformRole, error: null };
     } catch {
       const msg = 'Failed to connect to Supabase authentication.';
       setAuthError(msg);
       setUser(null);
       setProfile(null);
       setRole(null);
+      setPlatformRole(null);
       setGarageId(null);
       setLoading(false);
-      return { role: null, error: msg };
+      return { role: null, platformRole: null, error: msg };
     }
   }, []);
 
@@ -161,6 +196,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setProfile(null);
         setRole(null);
+        setPlatformRole(null);
         setGarageId(null);
         setLoading(false);
       } else if (session?.user) {
@@ -175,7 +211,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadUserContext]);
 
   const signIn = useCallback(
-    async (email: string, password: string): Promise<{ error: string | null; role: AppRole | null }> => {
+    async (
+      email: string,
+      password: string,
+    ): Promise<{ error: string | null; role: AppRole | null; platformRole: 'super_admin' | 'admin' | null }> => {
       setAuthError(null);
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
@@ -185,12 +224,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error || !data.user) {
         const msg = error?.message || 'Invalid login credentials.';
         setAuthError(msg);
-        return { error: msg, role: null };
+        return { error: msg, role: null, platformRole: null };
       }
 
       const loaded = await loadUserContext(data.user);
       if (!loaded.role) {
-        return { error: loaded.error || 'Account inactive or profile missing.', role: null };
+        return { error: loaded.error || 'Account inactive or profile missing.', role: null, platformRole: null };
       }
 
       try {
@@ -199,7 +238,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Non-blocking login audit
       }
 
-      return { error: null, role: loaded.role };
+      return { error: null, role: loaded.role, platformRole: loaded.platformRole };
     },
     [loadUserContext],
   );
@@ -217,7 +256,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }: RegisterGarageParams): Promise<RegisterGarageResult> => {
       setAuthError(null);
 
-      // Step 1: Create Supabase auth user
+      // Step 1: Create Supabase auth user (no role or platform_role metadata allowed)
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
@@ -234,12 +273,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: signUpError.message, requiresEmailVerification: false };
       }
 
-      // Email verification required
       if (!signUpData.session || !signUpData.user) {
         return { error: null, requiresEmailVerification: true };
       }
 
-      // Step 2: Call register_garage RPC
+      // Step 2: Transactionally create garage + garage_members (garage_owner) + settings + subscription
       const { data: garageData, error: garageError } = await supabase.rpc('register_garage', {
         p_garage_name: garageName.trim(),
         p_owner_name: fullName.trim(),
@@ -251,6 +289,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (garageError) {
+        await supabase.auth.signOut();
         return { error: garageError.message, requiresEmailVerification: false };
       }
 
@@ -295,6 +334,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setProfile(null);
     setRole(null);
+    setPlatformRole(null);
     setGarageId(null);
   }, [user, profile]);
 
@@ -308,6 +348,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         profile,
         role,
+        platformRole,
+        isSuperAdmin: platformRole === 'super_admin',
         garageId,
         loading,
         authError,

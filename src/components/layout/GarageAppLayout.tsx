@@ -20,6 +20,7 @@ import {
   X,
   UserCircle,
   ShieldCheck,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useGarage } from '@/context/GarageContext';
@@ -51,12 +52,12 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function GarageAppLayout() {
-  const { profile, role, signOut } = useAuth();
-  const { settings } = useGarage();
+  const { profile, role, isSuperAdmin, signOut } = useAuth();
+  const { settings, garageId } = useGarage();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const canAccessAdminRoutes = isGarageOwnerOrManager(role);
+  const canAccessAdminRoutes = isGarageOwnerOrManager(role) || isSuperAdmin;
   const navItems = NAV_ITEMS.filter((item) => !item.adminOnly || canAccessAdminRoutes);
 
   const handleSignOut = async () => {
@@ -113,7 +114,7 @@ export function GarageAppLayout() {
           )}
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-white">
-              {settings?.garage_name || 'Garage App'}
+              {settings?.garage_name || (isSuperAdmin && !garageId ? 'Garage Pro (Preview)' : 'Garage App')}
             </p>
             <p className="text-[11px] font-medium uppercase tracking-wider text-blue-300">
               {role ? ROLE_LABELS[role] : 'Staff'}
@@ -126,6 +127,15 @@ export function GarageAppLayout() {
         </nav>
 
         <div className="border-t border-slate-800 p-3">
+          {isSuperAdmin && (
+            <NavLink
+              to="/admin/dashboard"
+              className="mb-2 flex w-full items-center gap-2 rounded-lg bg-indigo-600/20 border border-indigo-500/40 px-3 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/35 hover:text-white transition"
+            >
+              <ArrowRightLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Return to Admin Panel</span>
+            </NavLink>
+          )}
           <div className="mb-2 rounded-lg bg-slate-800/70 px-3 py-2">
             <p className="truncate text-xs font-semibold text-white">{profile?.full_name || 'Staff'}</p>
             <p className="text-[11px] text-slate-400">{role ? ROLE_LABELS[role] : ''}</p>
@@ -159,7 +169,7 @@ export function GarageAppLayout() {
                   <Bike className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <span className="truncate text-sm font-bold">
-                  {settings?.garage_name || 'Garage App'}
+                  {settings?.garage_name || (isSuperAdmin && !garageId ? 'Garage Pro (Preview)' : 'Garage App')}
                 </span>
               </div>
               <button
@@ -175,6 +185,16 @@ export function GarageAppLayout() {
               {renderNavLinks(() => setMobileMenuOpen(false))}
             </nav>
             <div className="border-t border-slate-800 p-3">
+              {isSuperAdmin && (
+                <NavLink
+                  to="/admin/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mb-2 flex w-full items-center gap-2 rounded-lg bg-indigo-600/20 border border-indigo-500/40 px-3 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/35 hover:text-white"
+                >
+                  <ArrowRightLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Return to Admin Panel</span>
+                </NavLink>
+              )}
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -209,6 +229,15 @@ export function GarageAppLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            {isSuperAdmin && (
+              <NavLink
+                to="/admin/dashboard"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs sm:text-sm font-semibold text-indigo-700 hover:bg-indigo-100 transition"
+              >
+                <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Return to Admin Panel</span>
+              </NavLink>
+            )}
             <NavLink
               to="/app/repair-jobs/new"
               className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-blue-700 transition"
@@ -225,6 +254,27 @@ export function GarageAppLayout() {
             </NavLink>
           </div>
         </header>
+
+        {isSuperAdmin && !garageId && (
+          <div className="no-print border-b border-indigo-200 bg-indigo-50 px-4 py-2.5 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-indigo-600 shrink-0" aria-hidden="true" />
+                <span>
+                  <strong>Super Admin View (No Garage Linked):</strong> Browsing user site without a{' '}
+                  <code className="rounded bg-indigo-100 px-1 py-0.5 font-mono text-[11px]">garage_id</code>. All
+                  garage-specific data stays protected by membership RLS.
+                </span>
+              </div>
+              <NavLink
+                to="/admin/dashboard"
+                className="font-semibold text-indigo-700 underline hover:text-indigo-900"
+              >
+                Return to Admin Panel →
+              </NavLink>
+            </div>
+          </div>
+        )}
 
         <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 focus:outline-none">
           <Outlet />

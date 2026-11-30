@@ -6,10 +6,11 @@ import { useToast } from '@/context/ToastContext';
 import { extractErrorMessage } from '@/lib/formatters';
 import { logActivity } from '@/lib/audit';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { TaxMode } from '@/types/database';
 
 export function SettingsPage() {
-  const { settings, refreshSettings } = useGarage();
+  const { settings, garageId, loading: garageLoading, refreshSettings } = useGarage();
   const toast = useToast();
 
   const [saving, setSaving] = useState(false);
@@ -136,7 +137,17 @@ export function SettingsPage() {
     }
   };
 
-  return (
+  return !garageId && !garageLoading ? (
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Garage Settings &amp; Preferences</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Configure workshop branding, GST taxation, sequential prefixes, and invoice terms.
+        </p>
+      </div>
+      <NoGarageEmptyState featureName="Garage settings and billing preferences" />
+    </div>
+  ) : (
     <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Garage &amp; Invoice Settings</h1>

@@ -26,7 +26,7 @@ export function PlatformUserManagementPage() {
     const { data, error } = await supabase
       .from('profiles')
       .select(`
-        id, full_name, email, phone, is_active, last_login_at, created_at,
+        id, full_name, email, phone, platform_role, is_active, last_login_at, created_at,
         user_roles ( role ),
         garage_members ( garage_id, garages ( name ) )
       `)
@@ -40,6 +40,7 @@ export function PlatformUserManagementPage() {
             full_name: string;
             email: string;
             phone: string | null;
+            platform_role: 'super_admin' | 'admin' | null;
             is_active: boolean;
             last_login_at: string | null;
             created_at: string;
@@ -54,7 +55,7 @@ export function PlatformUserManagementPage() {
             is_active: row.is_active,
             last_login_at: row.last_login_at,
             created_at: row.created_at,
-            role: row.user_roles?.[0]?.role ?? null,
+            role: row.platform_role ?? row.user_roles?.[0]?.role ?? null,
             garage_name: row.garage_members?.[0]?.garages?.name ?? null,
           };
         }),

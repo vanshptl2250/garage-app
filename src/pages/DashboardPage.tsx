@@ -37,6 +37,7 @@ import { isGarageOwnerOrManager } from '@/lib/permissions';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { StatCard } from '@/components/ui/StatCard';
 import { JobStatusBadge } from '@/components/ui/StatusBadge';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { RepairJob } from '@/types/database';
 
 const CHART_COLORS = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#64748b'];
@@ -293,6 +294,20 @@ export function DashboardPage() {
             <div key={i} className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (!garageId) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+          <p className="text-sm text-slate-500">
+            Workshop metrics, revenue analytics, and active service operations.
+          </p>
+        </div>
+        <NoGarageEmptyState featureName="Garage live workshop metrics and analytics" />
       </div>
     );
   }

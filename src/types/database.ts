@@ -111,6 +111,7 @@ export interface Profile {
   email: string;
   phone: string | null;
   avatar_url: string | null;
+  platform_role: 'super_admin' | 'admin' | null;
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;

@@ -13,6 +13,7 @@ import { Modal } from '@/components/ui/Modal';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import { JobStatusBadge } from '@/components/ui/StatusBadge';
 import { RtoNumberPlateInput, RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { Customer, FuelType, Invoice, RepairJob, Vehicle, VehicleType } from '@/types/database';
 
 export function VehiclesPage() {
@@ -287,6 +288,18 @@ export function VehiclesPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Vehicles</h1>
+          <p className="text-sm text-slate-500">Motorcycles &amp; scooters linked to customers with complete repair history.</p>
+        </div>
+        <NoGarageEmptyState featureName="Registered vehicles and service history" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

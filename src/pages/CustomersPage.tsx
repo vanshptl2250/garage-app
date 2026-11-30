@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField, inputBaseClass } from '@/components/ui/FormField';
 import { InvoiceStatusBadge, JobStatusBadge } from '@/components/ui/StatusBadge';
 import { RtoNumberPlateInput, RtoPlateBadge } from '@/components/ui/RtoNumberPlateInput';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { Customer, FuelType, Invoice, Payment, RepairJob, Vehicle, VehicleType } from '@/types/database';
 
 export function CustomersPage() {
@@ -349,6 +350,18 @@ export function CustomersPage() {
       ),
     },
   ];
+
+  if (!garageId) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
+          <p className="text-sm text-slate-500">Manage vehicle owners, contact details, and full service ledgers.</p>
+        </div>
+        <NoGarageEmptyState featureName="Customer records and service ledgers" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

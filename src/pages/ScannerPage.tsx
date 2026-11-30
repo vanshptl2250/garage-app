@@ -7,6 +7,7 @@ import { extractErrorMessage, formatCurrency } from '@/lib/formatters';
 import { ProductScannerModal } from '@/components/ui/ProductScannerModal';
 import { BarcodeQrLabel } from '@/components/ui/BarcodeQrLabel';
 import { StockStatusBadge } from '@/components/ui/StatusBadge';
+import { NoGarageEmptyState } from '@/components/ui/NoGarageEmptyState';
 import type { Product, RepairJob } from '@/types/database';
 
 export function ScannerPage() {
@@ -64,6 +65,20 @@ export function ScannerPage() {
       setAddingToJob(false);
     }
   };
+
+  if (!garageId) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">QR Code &amp; Barcode Product Scanner</h1>
+          <p className="text-sm text-slate-500">
+            Scan spare parts via camera, USB barcode scanner, or manual code to look up pricing, stock, or add directly to a repair job.
+          </p>
+        </div>
+        <NoGarageEmptyState featureName="Product box barcode scanning and job part assignment" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
