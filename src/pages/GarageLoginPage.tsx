@@ -5,13 +5,17 @@ import { useAuth } from '@/context/AuthContext';
 import { isPlatformAdmin, isGarageStaff } from '@/lib/permissions';
 
 export function GarageLoginPage() {
-  const { user, role: currentRole, isSuperAdmin, loading: authLoading, signIn, authError } = useAuth();
+  const { user, role: currentRole, isSuperAdmin, passwordRecovery, loading: authLoading, signIn, authError } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (!authLoading && passwordRecovery && user) {
+    return <Navigate to="/reset-password" replace />;
+  }
 
   if (!authLoading && user && currentRole) {
     if (isSuperAdmin || isGarageStaff(currentRole)) {
@@ -77,8 +81,11 @@ export function GarageLoginPage() {
               </label>
               <input
                 id="email"
+                name="email"
                 type="email"
-                autoComplete="email"
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="next"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -88,14 +95,24 @@ export function GarageLoginPage() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <input
                   id="password"
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  enterKeyHint="done"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

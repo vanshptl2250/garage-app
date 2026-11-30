@@ -7,13 +7,17 @@ import { inputBaseClass } from '@/components/ui/FormField';
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
-  const { user, role, platformRole, signIn, authError, loading } = useAuth();
+  const { user, role, platformRole, passwordRecovery, signIn, authError, loading } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  if (!loading && passwordRecovery && user) {
+    return <Navigate to="/reset-password" replace />;
+  }
 
   const isCurrentPlatformAdmin =
     platformRole === 'super_admin' || platformRole === 'admin' || isPlatformAdmin(role);
@@ -114,7 +118,7 @@ export function AdminLoginPage() {
                   {showPassword ? 'Hide password' : 'Show password'}
                 </button>
               </div>
-              <span id="admin-pw-warning" className="visually-hidden">
+                <span id="admin-pw-warning" className="visually-hidden">
                 Warning: showing your password will display it on screen.
               </span>
               <input
@@ -129,6 +133,14 @@ export function AdminLoginPage() {
                 placeholder="Enter your password"
                 className={inputBaseClass}
               />
+              <div className="flex justify-end">
+                <Link
+                  to="/forgot-password?portal=admin"
+                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700 hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
             </div>
 
             <button

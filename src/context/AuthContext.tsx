@@ -36,6 +36,7 @@ interface AuthContextValue {
   isSuperAdmin: boolean;
   garageId: string | null;
   loading: boolean;
+  passwordRecovery: boolean;
   authError: string | null;
   signIn: (email: string, password: string) => Promise<{
     error: string | null;
@@ -44,6 +45,7 @@ interface AuthContextValue {
   }>;
   registerGarage: (params: RegisterGarageParams) => Promise<RegisterGarageResult>;
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
+  clearPasswordRecovery: () => void;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -57,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [platformRole, setPlatformRole] = useState<'super_admin' | 'admin' | null>(null);
   const [garageId, setGarageId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const loadUserContext = useCallback(async (authUser: User | null): Promise<LoadedUserContext> => {
@@ -193,12 +196,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       if (event === 'SIGNED_OUT') {
+        setPasswordRecovery(false);
         setUser(null);
         setProfile(null);
         setRole(null);
         setPlatformRole(null);
         setGarageId(null);
         setLoading(false);
+      } else if (event === 'PASSWORD_RECOVERY' && session?.user) {
+        setPasswordRecovery(true);
+        loadUserContext(session.user);
       } else if (session?.user) {
         loadUserContext(session.user);
       }
@@ -316,8 +323,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [loadUserContext],
   );
 
+  const clearPasswordRecovery = useCallback(() => {
+    setPasswordRecovery(false);
+  }, []);
+
   const updatePassword = useCallback(async (newPassword: string): Promise<{ error: string | null }> => {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (!error) {
+      setPasswordRecovery(false);
+    }
     return { error: error?.message ?? null };
   }, []);
 
@@ -331,6 +345,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     }
     await supabase.auth.signOut();
+    setPasswordRecovery(false);
     setUser(null);
     setProfile(null);
     setRole(null);
@@ -352,10 +367,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isSuperAdmin: platformRole === 'super_admin',
         garageId,
         loading,
+        passwordRecovery,
         authError,
         signIn,
         registerGarage,
         updatePassword,
+        clearPasswordRecovery,
         signOut,
         refreshProfile,
       }}

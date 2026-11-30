@@ -13,6 +13,8 @@ import { SetupRequiredPage } from '@/pages/SetupRequiredPage';
 const GarageLoginPage    = lazy(() => import('@/pages/GarageLoginPage').then((m) => ({ default: m.GarageLoginPage })));
 const GarageRegisterPage = lazy(() => import('@/pages/GarageRegisterPage').then((m) => ({ default: m.GarageRegisterPage })));
 const AdminLoginPage     = lazy(() => import('@/pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })));
+const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage  = lazy(() => import('@/pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })));
 
 // ── Platform Admin Pages ─────────────────────────────────────
 const PlatformDashboardPage     = lazy(() => import('@/pages/platform/PlatformDashboardPage').then((m) => ({ default: m.PlatformDashboardPage })));
@@ -63,9 +65,11 @@ export function App() {
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 {/* ── Auth Routes ───────────────────────────────── */}
-                <Route path="/login"    element={<GarageLoginPage />} />
-                <Route path="/register" element={<GarageRegisterPage />} />
-                <Route path="/admin/login" element={<AdminLoginPage />} />
+                <Route path="/login"           element={<GarageLoginPage />} />
+                <Route path="/register"        element={<GarageRegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password"  element={<ResetPasswordPage />} />
+                <Route path="/admin/login"     element={<AdminLoginPage />} />
 
                 {/* ── Platform Admin Panel ─────────────────────── */}
                 <Route
