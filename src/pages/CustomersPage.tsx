@@ -662,7 +662,7 @@ export function CustomersPage() {
                             <p className="text-slate-500">Odometer: {v.current_odometer.toLocaleString('en-IN')} km</p>
                           </div>
                           <Link
-                            to={`/repair-jobs/new?customerId=${detailCustomer.id}&vehicleId=${v.id}`}
+                            to={`/admin/repair-jobs/new?customerId=${detailCustomer.id}&vehicleId=${v.id}`}
                             className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                           >
                             New Job

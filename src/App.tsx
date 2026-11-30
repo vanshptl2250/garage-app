@@ -5,34 +5,42 @@ import { AuthProvider } from '@/context/AuthContext';
 import { GarageProvider } from '@/context/GarageContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { ProtectedRoute } from '@/components/layout/ProtectedRoute';
+import { GarageAppLayout } from '@/components/layout/GarageAppLayout';
+import { AdminProtectedRoute, GarageProtectedRoute } from '@/components/layout/ProtectedRoute';
 import { SetupRequiredPage } from '@/pages/SetupRequiredPage';
-import { LoginPage } from '@/pages/LoginPage';
 
-const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
-const CustomersPage = lazy(() => import('@/pages/CustomersPage').then((m) => ({ default: m.CustomersPage })));
-const VehiclesPage = lazy(() => import('@/pages/VehiclesPage').then((m) => ({ default: m.VehiclesPage })));
-const RepairJobsPage = lazy(() => import('@/pages/RepairJobsPage').then((m) => ({ default: m.RepairJobsPage })));
-const CreateRepairJobPage = lazy(() =>
-  import('@/pages/CreateRepairJobPage').then((m) => ({ default: m.CreateRepairJobPage })),
-);
-const SparePartsPage = lazy(() => import('@/pages/SparePartsPage').then((m) => ({ default: m.SparePartsPage })));
-const ScannerPage = lazy(() => import('@/pages/ScannerPage').then((m) => ({ default: m.ScannerPage })));
-const LabourServicesPage = lazy(() =>
-  import('@/pages/LabourServicesPage').then((m) => ({ default: m.LabourServicesPage })),
-);
-const MechanicsPage = lazy(() => import('@/pages/MechanicsPage').then((m) => ({ default: m.MechanicsPage })));
-const InvoicesPage = lazy(() => import('@/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })));
-const PaymentsPage = lazy(() => import('@/pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })));
-const SuppliersPage = lazy(() => import('@/pages/SuppliersPage').then((m) => ({ default: m.SuppliersPage })));
-const ReportsPage = lazy(() => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
-const UserManagementPage = lazy(() =>
-  import('@/pages/UserManagementPage').then((m) => ({ default: m.UserManagementPage })),
-);
-const ActivityLogsPage = lazy(() =>
-  import('@/pages/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage })),
-);
-const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+// ── Auth Pages ───────────────────────────────────────────────
+const GarageLoginPage    = lazy(() => import('@/pages/GarageLoginPage').then((m) => ({ default: m.GarageLoginPage })));
+const GarageRegisterPage = lazy(() => import('@/pages/GarageRegisterPage').then((m) => ({ default: m.GarageRegisterPage })));
+const AdminLoginPage     = lazy(() => import('@/pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })));
+
+// ── Platform Admin Pages ─────────────────────────────────────
+const PlatformDashboardPage     = lazy(() => import('@/pages/platform/PlatformDashboardPage').then((m) => ({ default: m.PlatformDashboardPage })));
+const GaragesManagementPage     = lazy(() => import('@/pages/platform/GaragesManagementPage').then((m) => ({ default: m.GaragesManagementPage })));
+const PlatformUserManagementPage= lazy(() => import('@/pages/platform/PlatformUserManagementPage').then((m) => ({ default: m.PlatformUserManagementPage })));
+const PlatformActivityLogsPage  = lazy(() => import('@/pages/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage })));
+const PlatformReportsPage       = lazy(() => import('@/pages/platform/PlatformReportsPage').then((m) => ({ default: m.PlatformReportsPage })));
+const PlatformSubscriptionsPage = lazy(() => import('@/pages/platform/PlatformSubscriptionsPage').then((m) => ({ default: m.PlatformSubscriptionsPage })));
+const PlatformSettingsPage      = lazy(() => import('@/pages/platform/PlatformSettingsPage').then((m) => ({ default: m.PlatformSettingsPage })));
+
+// ── Garage App Pages ─────────────────────────────────────────
+const DashboardPage      = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const CustomersPage      = lazy(() => import('@/pages/CustomersPage').then((m) => ({ default: m.CustomersPage })));
+const VehiclesPage       = lazy(() => import('@/pages/VehiclesPage').then((m) => ({ default: m.VehiclesPage })));
+const RepairJobsPage     = lazy(() => import('@/pages/RepairJobsPage').then((m) => ({ default: m.RepairJobsPage })));
+const CreateRepairJobPage= lazy(() => import('@/pages/CreateRepairJobPage').then((m) => ({ default: m.CreateRepairJobPage })));
+const SparePartsPage     = lazy(() => import('@/pages/SparePartsPage').then((m) => ({ default: m.SparePartsPage })));
+const ScannerPage        = lazy(() => import('@/pages/ScannerPage').then((m) => ({ default: m.ScannerPage })));
+const LabourServicesPage = lazy(() => import('@/pages/LabourServicesPage').then((m) => ({ default: m.LabourServicesPage })));
+const MechanicsPage      = lazy(() => import('@/pages/MechanicsPage').then((m) => ({ default: m.MechanicsPage })));
+const InvoicesPage       = lazy(() => import('@/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })));
+const PaymentsPage       = lazy(() => import('@/pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })));
+const SuppliersPage      = lazy(() => import('@/pages/SuppliersPage').then((m) => ({ default: m.SuppliersPage })));
+const ReportsPage        = lazy(() => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const SettingsPage       = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const ActivityLogsPage   = lazy(() => import('@/pages/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage })));
+const StaffManagementPage= lazy(() => import('@/pages/app/StaffManagementPage').then((m) => ({ default: m.StaffManagementPage })));
+const ProfilePage        = lazy(() => import('@/pages/app/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 
 function PageLoader() {
   return (
@@ -54,85 +62,62 @@ export function App() {
           <GarageProvider>
             <Suspense fallback={<PageLoader />}>
               <Routes>
-                <Route path="/login" element={<LoginPage />} />
+                {/* ── Auth Routes ───────────────────────────────── */}
+                <Route path="/login"    element={<GarageLoginPage />} />
+                <Route path="/register" element={<GarageRegisterPage />} />
+                <Route path="/admin/login" element={<AdminLoginPage />} />
 
+                {/* ── Platform Admin Panel ─────────────────────── */}
                 <Route
+                  path="/admin"
                   element={
-                    <ProtectedRoute>
+                    <AdminProtectedRoute>
                       <AppLayout />
-                    </ProtectedRoute>
+                    </AdminProtectedRoute>
                   }
                 >
-                  <Route path="/dashboard" element={<DashboardPage />} />
-                  <Route path="/customers" element={<CustomersPage />} />
-                  <Route path="/vehicles" element={<VehiclesPage />} />
-                  <Route path="/repair-jobs" element={<RepairJobsPage />} />
-                  <Route path="/repair-jobs/new" element={<CreateRepairJobPage />} />
-                  <Route path="/spare-parts" element={<SparePartsPage />} />
-                  <Route path="/scanner" element={<ScannerPage />} />
-                  <Route path="/invoices" element={<InvoicesPage />} />
-                  <Route path="/payments" element={<PaymentsPage />} />
-
-                  {/* Admin-Only Protected Routes */}
-                  <Route
-                    path="/labour-services"
-                    element={
-                      <ProtectedRoute requireAdmin>
-                        <LabourServicesPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/mechanics"
-                    element={
-                      <ProtectedRoute requireAdmin>
-                        <MechanicsPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/suppliers"
-                    element={
-                      <ProtectedRoute requireAdmin>
-                        <SuppliersPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/reports"
-                    element={
-                      <ProtectedRoute requireAdmin>
-                        <ReportsPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/users"
-                    element={
-                      <ProtectedRoute requireAdmin>
-                        <UserManagementPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/activity-logs"
-                    element={
-                      <ProtectedRoute requireAdmin>
-                        <ActivityLogsPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/settings"
-                    element={
-                      <ProtectedRoute requireAdmin>
-                        <SettingsPage />
-                      </ProtectedRoute>
-                    }
-                  />
+                  <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                  <Route path="dashboard"     element={<PlatformDashboardPage />} />
+                  <Route path="garages"       element={<GaragesManagementPage />} />
+                  <Route path="users"         element={<PlatformUserManagementPage />} />
+                  <Route path="activity-logs" element={<PlatformActivityLogsPage />} />
+                  <Route path="reports"       element={<PlatformReportsPage />} />
+                  <Route path="subscriptions" element={<PlatformSubscriptionsPage />} />
+                  <Route path="settings"      element={<PlatformSettingsPage />} />
                 </Route>
 
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                {/* ── Garage Application ───────────────────────── */}
+                <Route
+                  path="/app"
+                  element={
+                    <GarageProtectedRoute>
+                      <GarageAppLayout />
+                    </GarageProtectedRoute>
+                  }
+                >
+                  <Route index element={<Navigate to="/app/dashboard" replace />} />
+                  <Route path="dashboard"      element={<DashboardPage />} />
+                  <Route path="customers"      element={<CustomersPage />} />
+                  <Route path="vehicles"       element={<VehiclesPage />} />
+                  <Route path="repair-jobs"    element={<RepairJobsPage />} />
+                  <Route path="repair-jobs/new" element={<CreateRepairJobPage />} />
+                  <Route path="inventory"      element={<SparePartsPage />} />
+                  <Route path="qr-scanner"     element={<ScannerPage />} />
+                  <Route path="labour-services" element={<LabourServicesPage />} />
+                  <Route path="mechanics"      element={<MechanicsPage />} />
+                  <Route path="invoices"       element={<InvoicesPage />} />
+                  <Route path="payments"       element={<PaymentsPage />} />
+                  <Route path="suppliers"      element={<SuppliersPage />} />
+                  <Route path="reports"        element={<ReportsPage />} />
+                  <Route path="activity-logs"  element={<ActivityLogsPage />} />
+                  <Route path="staff"          element={<StaffManagementPage />} />
+                  <Route path="settings"       element={<SettingsPage />} />
+                  <Route path="profile"        element={<ProfilePage />} />
+                </Route>
+
+                {/* ── Catch-all ─────────────────────────────────── */}
+                <Route path="/" element={<Navigate to="/login" replace />} />
+                <Route path="*" element={<Navigate to="/login" replace />} />
               </Routes>
             </Suspense>
           </GarageProvider>

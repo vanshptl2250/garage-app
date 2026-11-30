@@ -276,7 +276,7 @@ export function CreateRepairJobPage() {
       });
 
       toast.success('Repair job created', `Job Card ${job.job_card_number} saved.`);
-      navigate(`/repair-jobs?jobId=${job.id}`);
+      navigate(`/admin/repair-jobs?jobId=${job.id}`);
     } catch (err) {
       toast.error('Failed to create repair job', extractErrorMessage(err));
     } finally {

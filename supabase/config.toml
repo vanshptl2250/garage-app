@@ -10,10 +10,7 @@ max_rows = 1000
 
 [auth]
 enabled = true
-enable_signup = false
-
-[functions.bootstrap-super-admin]
-verify_jwt = false
+enable_signup = true
 
 [functions.admin-users]
 verify_jwt = false

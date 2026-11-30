@@ -273,7 +273,7 @@ export function RepairJobsPage() {
       if (error || !data) throw error || new Error('Failed to create invoice.');
       toast.success('Invoice ready', `Invoice ${data.invoice_number} opened.`);
       closeDetail();
-      navigate(`/invoices?invoiceId=${data.id}`);
+      navigate(`/admin/invoices?invoiceId=${data.id}`);
     } catch (err) {
       toast.error('Invoice generation failed', extractErrorMessage(err));
     } finally {
@@ -352,7 +352,7 @@ export function RepairJobsPage() {
           </p>
         </div>
         <Link
-          to="/repair-jobs/new"
+          to="/admin/repair-jobs/new"
           className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />

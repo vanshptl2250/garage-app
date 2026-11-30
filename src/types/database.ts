@@ -1,4 +1,10 @@
-export type AppRole = 'super_admin' | 'admin' | 'manager' | 'mechanic' | 'billing_staff';
+export type AppRole =
+  | 'super_admin'
+  | 'admin'
+  | 'garage_owner'
+  | 'manager'
+  | 'mechanic'
+  | 'billing_staff';
 
 export type VehicleType = 'Motorcycle' | 'Scooter';
 export type FuelType = 'Petrol' | 'Electric' | 'CNG' | 'Hybrid';
@@ -38,6 +44,67 @@ export type StockTransactionType =
   | 'adjustment_out'
   | 'opening_stock';
 
+export type GarageStatus = 'active' | 'inactive' | 'suspended';
+export type SubscriptionPlan = 'free' | 'basic' | 'pro' | 'enterprise';
+export type SubscriptionStatus = 'active' | 'expired' | 'cancelled' | 'trial';
+export type GarageMemberRole = 'garage_owner' | 'manager' | 'mechanic' | 'billing_staff';
+
+// ─────────────────────────────────────────────────────────────
+// Multi-tenant entities
+// ─────────────────────────────────────────────────────────────
+
+export interface Garage {
+  id: string;
+  name: string;
+  owner_name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  gstin: string | null;
+  logo_url: string | null;
+  logo_path: string | null;
+  status: GarageStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GarageMember {
+  id: string;
+  garage_id: string;
+  user_id: string;
+  role: GarageMemberRole;
+  is_active: boolean;
+  invited_by: string | null;
+  joined_at: string | null;
+  created_at: string;
+}
+
+export interface LoginLog {
+  id: string;
+  user_id: string | null;
+  garage_id: string | null;
+  logged_in_at: string;
+  ip_address: string | null;
+  user_agent: string | null;
+}
+
+export interface Subscription {
+  id: string;
+  garage_id: string;
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  starts_at: string;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Auth / Profile entities
+// ─────────────────────────────────────────────────────────────
+
 export interface Profile {
   id: string;
   full_name: string;
@@ -61,17 +128,25 @@ export interface UserRoleRow {
 
 export interface StaffAccount extends Profile {
   role: AppRole;
+  garage_id?: string | null;
+  garage_name?: string | null;
   auth_last_sign_in_at?: string | null;
   auth_created_at?: string;
 }
 
+// ─────────────────────────────────────────────────────────────
+// Business entities (all garage-scoped)
+// ─────────────────────────────────────────────────────────────
+
 export interface Customer {
   id: string;
+  garage_id: string;
   customer_code: string;
   full_name: string;
   mobile_number: string;
   whatsapp_number: string | null;
   alternate_phone: string | null;
+  email?: string | null;
   address: string | null;
   city: string | null;
   notes: string | null;
@@ -83,6 +158,7 @@ export interface Customer {
 
 export interface Vehicle {
   id: string;
+  garage_id: string;
   vehicle_code: string;
   customer_id: string;
   vehicle_type: VehicleType;
@@ -103,6 +179,7 @@ export interface Vehicle {
 
 export interface Mechanic {
   id: string;
+  garage_id: string;
   mechanic_code: string;
   profile_id: string | null;
   full_name: string;
@@ -126,6 +203,7 @@ export interface ProductCategory {
 
 export interface Supplier {
   id: string;
+  garage_id: string;
   supplier_code: string;
   name: string;
   contact_person: string | null;
@@ -142,6 +220,7 @@ export interface Supplier {
 
 export interface Product {
   id: string;
+  garage_id: string;
   product_code: string;
   name: string;
   category_id: string | null;
@@ -170,6 +249,7 @@ export interface Product {
 
 export interface StockTransaction {
   id: string;
+  garage_id: string;
   product_id: string;
   transaction_type: StockTransactionType;
   quantity_change: number;
@@ -189,6 +269,7 @@ export interface StockTransaction {
 
 export interface LabourService {
   id: string;
+  garage_id: string;
   service_code: string;
   name: string;
   description: string | null;
@@ -212,6 +293,7 @@ export interface RepairJobTimelineEvent {
 
 export interface RepairJob {
   id: string;
+  garage_id: string;
   job_card_number: string;
   customer_id: string;
   vehicle_id: string;
@@ -299,6 +381,7 @@ export interface InvoiceSnapshotVehicle {
 
 export interface Invoice {
   id: string;
+  garage_id: string;
   invoice_number: string;
   repair_job_id: string | null;
   customer_id: string;
@@ -363,6 +446,7 @@ export interface InvoiceItem {
 
 export interface Payment {
   id: string;
+  garage_id: string;
   receipt_number: string;
   invoice_id: string;
   customer_id: string;
@@ -383,7 +467,7 @@ export interface Payment {
 
 export interface GarageSettings {
   id: string;
-  singleton_key: boolean;
+  garage_id: string | null;
   garage_name: string;
   logo_url: string | null;
   logo_path: string | null;
@@ -414,6 +498,7 @@ export interface GarageSettings {
 export interface ActivityLog {
   id: string;
   user_id: string | null;
+  garage_id: string | null;
   user_name: string;
   user_role: string | null;
   action: string;

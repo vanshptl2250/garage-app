@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.2';
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts';
 
-const ALLOWED_ROLES = new Set(['super_admin', 'admin', 'manager', 'mechanic', 'billing_staff']);
+const ALLOWED_ROLES = new Set(['super_admin', 'admin', 'manager', 'mechanic', 'billing_staff', 'user']);
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -116,28 +116,32 @@ Deno.serve(async (req) => {
       }
 
       const newId = created.user.id;
-      const { error: pErr } = await adminClient.from('profiles').insert({
+      const { error: pErr } = await adminClient.from('profiles').upsert({
         id: newId,
         full_name: full_name.trim(),
         email: normalizedEmail,
         phone: typeof phone === 'string' && phone.trim() ? phone.trim() : null,
         is_active: true,
-      });
+      }, { onConflict: 'id' });
 
       if (pErr) {
         await adminClient.auth.admin.deleteUser(newId);
         return jsonResponse({ error: pErr.message }, 400);
       }
 
-      const { error: rErr } = await adminClient.from('user_roles').insert({
+      const { error: rErr } = await adminClient.from('user_roles').upsert({
         user_id: newId,
         role,
         assigned_by: callerId,
-      });
+      }, { onConflict: 'user_id' });
 
       if (rErr) {
         await adminClient.auth.admin.deleteUser(newId);
         return jsonResponse({ error: rErr.message }, 400);
+      }
+
+      if (role !== 'user') {
+        await adminClient.from('customers').delete().eq('user_id', newId);
       }
 
       await adminClient.from('activity_logs').insert({

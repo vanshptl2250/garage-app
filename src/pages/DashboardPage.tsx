@@ -58,7 +58,7 @@ interface DashboardStats {
 
 export function DashboardPage() {
   const { role, profile } = useAuth();
-  const { settings } = useGarage();
+  const { settings, garageId } = useGarage();
   const isAdmin = isAdminRole(role);
   const currency = settings?.currency || 'INR';
   const dateFmt = settings?.date_format || 'DD/MM/YYYY';
@@ -316,7 +316,7 @@ export function DashboardPage() {
             </button>
           )}
           <Link
-            to="/repair-jobs/new"
+            to="/admin/repair-jobs/new"
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
           >
             <PlusCircle className="h-4 w-4" aria-hidden="true" />
@@ -351,21 +351,21 @@ export function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Link to="/customers" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
+            <Link to="/admin/customers" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
               <Users className="h-5 w-5 text-blue-600" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-slate-900">Customers &amp; Vehicles</p>
                 <p className="text-xs text-slate-500">Register rider or add two-wheeler</p>
               </div>
             </Link>
-            <Link to="/scanner" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
+            <Link to="/admin/qr-scanner" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
               <QrCode className="h-5 w-5 text-blue-600" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-slate-900">QR / Barcode Scanner</p>
                 <p className="text-xs text-slate-500">Look up spare parts by camera or USB</p>
               </div>
             </Link>
-            <Link to="/invoices" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
+            <Link to="/admin/invoices" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-400 transition flex items-center gap-3">
               <IndianRupee className="h-5 w-5 text-emerald-600" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-slate-900">Invoices &amp; Payments</p>
@@ -524,7 +524,7 @@ export function DashboardPage() {
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-slate-900">Recent Repair Jobs</h2>
-          <Link to="/repair-jobs" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
+          <Link to="/admin/repair-jobs" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
             View all jobs →
           </Link>
         </div>
@@ -547,7 +547,7 @@ export function DashboardPage() {
                 {recentJobs.map((job) => (
                   <tr key={job.id} className="hover:bg-slate-50">
                     <td className="py-2.5 pr-4 font-mono font-semibold text-blue-700">
-                      <Link to={`/repair-jobs?jobId=${job.id}`}>{job.job_card_number}</Link>
+                      <Link to={`/admin/repair-jobs?jobId=${job.id}`}>{job.job_card_number}</Link>
                     </td>
                     <td className="py-2.5 pr-4">{job.customer?.full_name || '—'}</td>
                     <td className="py-2.5 pr-4">
